@@ -1,0 +1,46 @@
+from fastapi.testclient import TestClient
+
+from src.core.scenes import SceneManager
+from src.fall.scene import FallScene
+from src.main import app
+
+
+def test_default_start_params():
+    scene = FallScene()
+    scene.on_enter()
+    assert (scene.tier_max, scene.max_lives) == (2, 3)
+    assert scene.mod_unlocked is False
+    assert scene.xp_multiplier == 1.0
+
+
+def test_custom_start_params():
+    scene = FallScene()
+    scene.on_enter(tier_max=4, max_lives=1, mod_unlocked=True, xp_multiplier=1.5)
+    assert (scene.tier_max, scene.max_lives, scene.xp_multiplier) == (4, 1, 1.5)
+
+
+def test_scene_falls_and_steers():
+    manager = SceneManager()
+    manager.register(FallScene())
+    manager.switch("fall")
+    manager.handle_input(set(), 1)
+    for _ in range(60):
+        manager.update(1 / 60)
+    snap = manager.snapshot()
+    assert snap["scene"] == "fall"
+    assert snap["depth"] > 0
+    assert snap["x"] > 0
+    assert snap["camera_y"] > 0
+
+
+def test_websocket_menu_to_fall():
+    client = TestClient(app)
+    with client.websocket_connect("/ws") as ws:
+        assert ws.receive_json()["scene"] == "menu"
+        ws.send_json({"type": "key_down", "code": "Space"})
+        snap = {}
+        for _ in range(30):
+            snap = ws.receive_json()
+            if snap["scene"] == "fall":
+                break
+        assert snap["scene"] == "fall"

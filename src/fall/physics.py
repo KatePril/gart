@@ -1,0 +1,56 @@
+import math
+from dataclasses import dataclass
+from typing import Any
+
+
+@dataclass
+class PhysicsConfig:
+    base_speed: float = 8.0
+    sqrt_coef: float = 1.4
+    shaft_width: float = 24.0
+    lateral_accel: float = 45.0
+    lateral_max_speed: float = 11.0
+    lateral_drag: float = 4.0
+    start_x: float = 0.0
+
+    @classmethod
+    def from_dict(cls, data: dict[str, Any]) -> "PhysicsConfig":
+        fields = cls.__dataclass_fields__
+        return cls(**{key: value for key, value in data.items() if key in fields})
+
+
+def fall_speed(depth: float, config: PhysicsConfig) -> float:
+    return config.base_speed + config.sqrt_coef * math.sqrt(max(depth, 0.0))
+
+
+@dataclass
+class FallBody:
+    config: PhysicsConfig
+    depth: float = 0.0
+    x: float = 0.0
+    vx: float = 0.0
+    speed_factor: float = 1.0  # < 1 while slowed down (net obstacle)
+
+    def __post_init__(self) -> None:
+        self.x = self.config.start_x
+
+    @property
+    def speed(self) -> float:
+        return fall_speed(self.depth, self.config) * self.speed_factor
+
+    def step(self, dt: float, axis: int) -> None:
+        cfg = self.config
+        self.depth += self.speed * dt
+
+        # Lateral thrust with inertia: input accelerates, no input applies drag.
+        if axis:
+            self.vx += axis * cfg.lateral_accel * dt
+        else:
+            self.vx -= self.vx * min(cfg.lateral_drag * dt, 1.0)
+        self.vx = max(-cfg.lateral_max_speed, min(cfg.lateral_max_speed, self.vx))
+        self.x += self.vx * dt
+
+        half = cfg.shaft_width / 2
+        if abs(self.x) > half:
+            self.x = math.copysign(half, self.x)
+            self.vx = 0.0

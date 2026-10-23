@@ -1,22 +1,69 @@
 import { HEIGHT, WIDTH, setupCanvas } from './canvas.js';
-
-const MAX_FRAME_TIME = 0.25;
+import { setupInput } from './input.js';
 
 const ctx = setupCanvas(document.getElementById('game'));
-let last = performance.now();
+const FOCUS_Y = HEIGHT * 0.35; // screen row where the camera focus depth is drawn
 
-function render(dt) {
+let state = { scene: null };
+const socket = new WebSocket(`ws://${location.host}/ws`);
+socket.addEventListener('message', (e) => { state = JSON.parse(e.data); });
+
+setupInput((msg) => {
+  if (socket.readyState === WebSocket.OPEN) socket.send(JSON.stringify(msg));
+});
+
+function text(str, x, y, size = 24, color = '#9fb3c8', align = 'left') {
+  ctx.fillStyle = color;
+  ctx.font = `${size}px monospace`;
+  ctx.textAlign = align;
+  ctx.fillText(str, x, y);
+}
+
+function drawFall(s) {
+  const ppm = s.pixels_per_meter;
+  const toY = (depth) => FOCUS_Y + (depth - s.camera_y) * ppm;
+  const toX = (x) => WIDTH / 2 + x * ppm;
+  const half = (s.shaft_width / 2) * ppm;
+
+  ctx.fillStyle = '#111a26';
+  ctx.fillRect(WIDTH / 2 - half, 0, half * 2, HEIGHT);
+  ctx.fillStyle = '#3a4a5e';
+  ctx.fillRect(WIDTH / 2 - half - 8, 0, 8, HEIGHT);
+  ctx.fillRect(WIDTH / 2 + half, 0, 8, HEIGHT);
+
+  // Depth ticks every 10 m, scrolling with the camera.
+  const top = s.camera_y - FOCUS_Y / ppm;
+  const bottom = s.camera_y + (HEIGHT - FOCUS_Y) / ppm;
+  for (let d = Math.ceil(top / 10) * 10; d < bottom; d += 10) {
+    const y = toY(d);
+    ctx.fillStyle = '#26354a';
+    ctx.fillRect(WIDTH / 2 - half, y, 24, 2);
+    text(`${d} m`, WIDTH / 2 - half + 32, y + 6, 14, '#4d6480');
+  }
+
+  ctx.fillStyle = '#e8b04a';
+  ctx.beginPath();
+  ctx.arc(toX(s.x), toY(s.depth), 12, 0, Math.PI * 2);
+  ctx.fill();
+
+  text(`depth ${s.depth.toFixed(0)} m`, 24, 36);
+  text(`speed ${s.speed.toFixed(1)} m/s`, 24, 66);
+}
+
+function render() {
   ctx.clearRect(0, 0, WIDTH, HEIGHT);
-  ctx.fillStyle = '#9fb3c8';
-  ctx.font = '24px monospace';
-  ctx.fillText(`Gart  ${(1 / dt).toFixed(0)} fps`, 24, 40);
+  if (state.scene === 'fall') {
+    drawFall(state);
+  } else if (state.scene === 'menu') {
+    text(state.title, WIDTH / 2, HEIGHT / 2 - 20, 64, '#e8b04a', 'center');
+    text(state.hint, WIDTH / 2, HEIGHT / 2 + 30, 24, '#9fb3c8', 'center');
+  } else if (state.scene === 'strike') {
+    text(`Strike stub: ${JSON.stringify(state.run_result)}`, 24, 40);
+    text(state.hint, 24, 76);
+  } else {
+    text('Connecting...', 24, 40);
+  }
+  requestAnimationFrame(render);
 }
 
-function frame(now) {
-  const dt = Math.min((now - last) / 1000, MAX_FRAME_TIME);
-  last = now;
-  render(dt || 1 / 60);
-  requestAnimationFrame(frame);
-}
-
-requestAnimationFrame(frame);
+requestAnimationFrame(render);
