@@ -1,0 +1,6 @@
+{
+  "body_radius": 0.55,
+  "slab": { "lethal": true },
+  "beam": { "lethal": true },
+  "net": { "lethal": false, "slow_factor": 0.7, "slow_duration": 2.0 }
+}

@@ -4,6 +4,8 @@ import { setupInput } from './input.js';
 const ctx = setupCanvas(document.getElementById('game'));
 const FOCUS_Y = HEIGHT * 0.35; // screen row where the camera focus depth is drawn
 
+const OBSTACLE_COLORS = { slab: '#7b8794', beam: '#d9822b', net: '#4fa3a5' };
+
 let state = { scene: null };
 const socket = new WebSocket(`ws://${location.host}/ws`);
 socket.addEventListener('message', (e) => { state = JSON.parse(e.data); });
@@ -41,13 +43,23 @@ function drawFall(s) {
     text(`${d} m`, WIDTH / 2 - half + 32, y + 6, 14, '#4d6480');
   }
 
-  ctx.fillStyle = '#e8b04a';
+  for (const o of s.obstacles) {
+    ctx.fillStyle = OBSTACLE_COLORS[o.kind] ?? '#fff';
+    ctx.globalAlpha = o.kind === 'net' ? 0.55 : 1;
+    ctx.fillRect(toX(o.x - o.w / 2), toY(o.y), o.w * ppm, o.h * ppm);
+    ctx.globalAlpha = 1;
+  }
+
+  ctx.fillStyle = s.dead ? '#e0524a' : s.slowed ? '#6fb1e8' : '#e8b04a';
   ctx.beginPath();
-  ctx.arc(toX(s.x), toY(s.depth), 12, 0, Math.PI * 2);
+  ctx.arc(toX(s.x), toY(s.depth), s.body_radius * ppm, 0, Math.PI * 2);
   ctx.fill();
 
   text(`depth ${s.depth.toFixed(0)} m`, 24, 36);
   text(`speed ${s.speed.toFixed(1)} m/s`, 24, 66);
+  if (s.dead) {
+    text('Destroyed - Space to retry', WIDTH / 2, HEIGHT / 2, 36, '#e0524a', 'center');
+  }
 }
 
 function render() {

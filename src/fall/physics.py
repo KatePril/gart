@@ -30,9 +30,14 @@ class FallBody:
     x: float = 0.0
     vx: float = 0.0
     speed_factor: float = 1.0  # < 1 while slowed down (net obstacle)
+    slow_timer: float = 0.0
 
     def __post_init__(self) -> None:
         self.x = self.config.start_x
+
+    def apply_slow(self, factor: float, duration: float) -> None:
+        self.speed_factor = factor
+        self.slow_timer = max(self.slow_timer, duration)
 
     @property
     def speed(self) -> float:
@@ -41,6 +46,12 @@ class FallBody:
     def step(self, dt: float, axis: int) -> None:
         cfg = self.config
         self.depth += self.speed * dt
+
+        if self.slow_timer > 0:
+            self.slow_timer -= dt
+            if self.slow_timer <= 0:
+                self.slow_timer = 0.0
+                self.speed_factor = 1.0
 
         # Lateral thrust with inertia: input accelerates, no input applies drag.
         if axis:
