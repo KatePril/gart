@@ -1,3 +1,4 @@
+import math
 from typing import Any
 
 from src.core.configs import ConfigLoader
@@ -29,26 +30,32 @@ class FallScene(Scene):
         self.progress_config = ProgressConfig.from_dict(self.configs.load("tiers.json"))
         self.sections = load_sections(self.configs, self.physics_config.shaft_width)
         self.axis = 0
-        self.params: dict[str, Any] = {}
+        self.seed: int | None = None
         # Parameters of the fall phase (stage 3 plugs milestones and hardcore through these).
         self.tier_max = 2
         self.max_lives = 3
         self.mod_unlocked = False
         self.xp_multiplier = 1.0
-        self._reset(seed=None)
+        self._reset()
 
-    def _reset(self, seed: int | None) -> None:
+    def _reset(self) -> None:
+        """Starts a fresh run from depth 0 with full lives, XP and stars."""
         self.body = FallBody(self.physics_config)
         self.camera = Camera(self.camera_config)
         self.camera.snap(self.body.depth)
-        self.shaft = ShaftGenerator(self.sections, seed=seed)
+        self.shaft = ShaftGenerator(self.sections, seed=self.seed)
         self.field = ObstacleField(self.obstacle_config)
         self.stars = StarField()
         self.progress = RunProgress(
             self.progress_config, self.tier_max, self.xp_multiplier
         )
+        self.lives = self.max_lives
+        self.max_depth = 0.0
+        self.checkpoint = 0.0
         self.time = 0.0
         self.dead = False
+        self.death_timer = 0.0
+        self.invulnerable = 0.0
         self._extend_shaft()
 
     def _extend_shaft(self) -> None:
@@ -69,28 +76,24 @@ class FallScene(Scene):
         self.max_lives = max_lives
         self.mod_unlocked = mod_unlocked
         self.xp_multiplier = xp_multiplier
-        self.params = {
-            "tier_max": tier_max,
-            "max_lives": max_lives,
-            "mod_unlocked": mod_unlocked,
-            "xp_multiplier": xp_multiplier,
-            "seed": seed,
-        }
-        self._reset(seed)
+        self.seed = seed
+        self._reset()
 
     def handle_input(self, pressed: set[Action], axis: int) -> None:
         self.axis = axis
-        # Temporary until lives and respawn (stage 1, task 9): restart after death.
-        if self.dead and Action.CONFIRM in pressed:
-            self.on_enter(**self.params)
 
     def update(self, dt: float) -> None:
         if self.dead:
+            self.death_timer -= dt
+            if self.death_timer <= 0:
+                self._after_death()
             return
         self.time += dt
+        self.invulnerable = max(0.0, self.invulnerable - dt)
         self.body.step(dt, self.axis)
         self.camera.update(dt, self.body.depth)
         self._extend_shaft()
+        self._update_checkpoint()
         self.progress.update_depth(self.body.depth)
         picked = self.stars.collect(
             self.body.x, self.body.depth, self.progress_config.pickup_radius
@@ -99,35 +102,67 @@ class FallScene(Scene):
             self.progress.add_stars(len(picked))
         self._resolve_collisions()
 
+    def _update_checkpoint(self) -> None:
+        self.max_depth = max(self.max_depth, self.body.depth)
+        interval = self.physics_config.checkpoint_interval
+        self.checkpoint = math.floor(self.max_depth / interval) * interval
+
     def _resolve_collisions(self) -> None:
         cfg = self.obstacle_config
         for obstacle in self.field.collisions(self.body.x, self.body.depth, self.time):
             if obstacle.kind in cfg.lethal:
-                self.dead = True
-                return
-            if obstacle.kind == "net":
+                if self.invulnerable <= 0:
+                    self._die()
+                    return
+            elif obstacle.kind == "net":
                 self.body.apply_slow(cfg.net_slow_factor, cfg.net_slow_duration)
 
+    def _die(self) -> None:
+        self.dead = True
+        self.death_timer = self.physics_config.death_delay
+        self.lives -= 1
+        if self.lives > 0:
+            self.progress.lose_tier()
+
+    def _after_death(self) -> None:
+        if self.lives <= 0:
+            self._reset()  # last life lost: the whole run starts over
+            return
+        self._respawn()
+
+    def _respawn(self) -> None:
+        """Puts the body back at the last checkpoint, briefly invulnerable."""
+        self.body = FallBody(self.physics_config, depth=self.checkpoint)
+        self.camera.snap(self.body.depth)
+        self.dead = False
+        self.invulnerable = self.physics_config.respawn_invulnerability
+        self._extend_shaft()
+
     def snapshot(self) -> dict[str, Any]:
-        view = self.field.in_range(
-            self.camera.y - VIEW_ABOVE, self.camera.y + VIEW_BELOW
-        )
+        view_top = self.camera.y - VIEW_ABOVE
+        view_bottom = self.camera.y + VIEW_BELOW
         return {
             "depth": self.body.depth,
             "x": self.body.x,
             "speed": self.body.speed,
             "slowed": self.body.slow_timer > 0,
             "dead": self.dead,
+            "invulnerable": self.invulnerable > 0,
+            "lives": max(self.lives, 0),
+            "max_lives": self.max_lives,
+            "checkpoint": self.checkpoint,
+            "run_over": self.dead and self.lives <= 0,
             "camera_y": self.camera.y,
             "shaft_width": self.physics_config.shaft_width,
             "pixels_per_meter": self.camera_config.pixels_per_meter,
             "body_radius": self.obstacle_config.body_radius,
-            "obstacles": [obstacle.to_dict(self.time) for obstacle in view],
+            "obstacles": [
+                obstacle.to_dict(self.time)
+                for obstacle in self.field.in_range(view_top, view_bottom)
+            ],
             "stars": [
                 {"x": star.x, "y": star.y}
-                for star in self.stars.in_range(
-                    self.camera.y - VIEW_ABOVE, self.camera.y + VIEW_BELOW
-                )
+                for star in self.stars.in_range(view_top, view_bottom)
             ],
             "xp": self.progress.xp,
             "tier": self.progress.tier,

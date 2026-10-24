@@ -58,15 +58,20 @@ function drawFall(s) {
   }
 
   ctx.fillStyle = s.dead ? '#e0524a' : s.slowed ? '#6fb1e8' : '#e8b04a';
+  ctx.globalAlpha = s.invulnerable && Math.floor(performance.now() / 100) % 2 ? 0.35 : 1;
   ctx.beginPath();
   ctx.arc(toX(s.x), toY(s.depth), s.body_radius * ppm, 0, Math.PI * 2);
   ctx.fill();
+  ctx.globalAlpha = 1;
 
   text(`depth ${s.depth.toFixed(0)} m`, 24, 36);
   text(`speed ${s.speed.toFixed(1)} m/s`, 24, 66);
   text(`XP ${Math.floor(s.xp)}  tier T${s.tier}  power ${s.power.toFixed(0)}`, 24, 96);
+  text(`lives ${'♥'.repeat(s.lives)}${'·'.repeat(s.max_lives - s.lives)}`, 24, 126);
+  text(`checkpoint ${s.checkpoint} m`, 24, 156);
   if (s.dead) {
-    text('Destroyed - Space to retry', WIDTH / 2, HEIGHT / 2, 36, '#e0524a', 'center');
+    const msg = s.run_over ? 'Last life lost - back to the start' : 'Destroyed - respawning';
+    text(msg, WIDTH / 2, HEIGHT / 2, 36, '#e0524a', 'center');
   }
 }
 

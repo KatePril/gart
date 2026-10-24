@@ -1,6 +1,5 @@
 import pytest
 
-from src.core.input import Action
 from src.fall.obstacles import (
     Obstacle,
     ObstacleConfig,
@@ -168,16 +167,14 @@ def test_slab_kills():
     assert scene.snapshot()["dead"] is True
 
 
-def test_dead_body_stops_falling_and_confirm_restarts():
+def test_dead_body_stops_falling():
     scene, obstacle = scene_with_obstacle("slab")
     put_on(scene, obstacle)
     scene.update(1 / 60)
     depth = scene.body.depth
     scene.update(1 / 60)
+    assert scene.dead
     assert scene.body.depth == depth
-    scene.handle_input({Action.CONFIRM}, 0)
-    assert not scene.dead
-    assert scene.body.depth == 0
 
 
 def test_beam_kills():

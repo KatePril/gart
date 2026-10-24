@@ -89,3 +89,8 @@ class RunProgress:
             gained = units - self._passive_units
             self._passive_units = units
             self.xp += gained * self.config.passive_xp * self.xp_multiplier
+
+    def lose_tier(self) -> None:
+        """Drops one tier; XP falls to the threshold of the lower tier (0 at T0)."""
+        lower = max(self.tier - 1, 0)
+        self.xp = self.config.tiers[lower].threshold

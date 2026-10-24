@@ -12,6 +12,9 @@ class PhysicsConfig:
     lateral_max_speed: float = 22.0
     lateral_drag: float = 6.0
     start_x: float = 0.0
+    checkpoint_interval: float = 1000.0
+    respawn_invulnerability: float = 1.0
+    death_delay: float = 0.8
 
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> "PhysicsConfig":
