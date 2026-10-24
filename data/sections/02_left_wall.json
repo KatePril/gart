@@ -1,0 +1,25 @@
+{
+  "id": "left_wall",
+  "length": 20,
+  "min_depth": 0,
+  "start": false,
+  "obstacles": [
+    {
+      "type": "slab",
+      "x": -6,
+      "y": 8,
+      "w": 12,
+      "h": 2.0
+    }
+  ],
+  "stars": [
+    {
+      "x": 7,
+      "y": 4
+    },
+    {
+      "x": 8,
+      "y": 14
+    }
+  ]
+}

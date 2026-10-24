@@ -1,0 +1,25 @@
+{
+  "id": "center_pillar",
+  "length": 20,
+  "min_depth": 0,
+  "start": false,
+  "obstacles": [
+    {
+      "type": "slab",
+      "x": 0,
+      "y": 9,
+      "w": 8,
+      "h": 2.0
+    }
+  ],
+  "stars": [
+    {
+      "x": -8,
+      "y": 9
+    },
+    {
+      "x": 8,
+      "y": 9
+    }
+  ]
+}

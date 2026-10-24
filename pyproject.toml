@@ -3,6 +3,9 @@ name = "gart"
 version = "0.1.0"
 description = "Gart: fall phase (stage 1)"
 requires-python = ">=3.11"
+dependencies = [
+    "black>=26.10.1",
+]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

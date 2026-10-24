@@ -1,0 +1,21 @@
+{
+  "id": "intro",
+  "length": 20,
+  "min_depth": 0,
+  "start": true,
+  "obstacles": [],
+  "stars": [
+    {
+      "x": 0,
+      "y": 5
+    },
+    {
+      "x": -4,
+      "y": 10
+    },
+    {
+      "x": 4,
+      "y": 15
+    }
+  ]
+}

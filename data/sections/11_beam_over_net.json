@@ -1,0 +1,35 @@
+{
+  "id": "beam_over_net",
+  "length": 24,
+  "min_depth": 300,
+  "start": false,
+  "obstacles": [
+    {
+      "type": "net",
+      "x": 0,
+      "y": 5,
+      "w": 24,
+      "h": 2.5
+    },
+    {
+      "type": "beam",
+      "x": -9,
+      "y": 15,
+      "w": 6.0,
+      "h": 1.5,
+      "x_min": -9,
+      "x_max": 9,
+      "speed": 7.0
+    }
+  ],
+  "stars": [
+    {
+      "x": -6,
+      "y": 10
+    },
+    {
+      "x": 6,
+      "y": 20
+    }
+  ]
+}

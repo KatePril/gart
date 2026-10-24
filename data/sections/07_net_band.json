@@ -1,0 +1,25 @@
+{
+  "id": "net_band",
+  "length": 20,
+  "min_depth": 0,
+  "start": false,
+  "obstacles": [
+    {
+      "type": "net",
+      "x": 0,
+      "y": 8,
+      "w": 24,
+      "h": 3.0
+    }
+  ],
+  "stars": [
+    {
+      "x": -5,
+      "y": 3
+    },
+    {
+      "x": 5,
+      "y": 16
+    }
+  ]
+}

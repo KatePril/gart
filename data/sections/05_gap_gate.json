@@ -1,0 +1,32 @@
+{
+  "id": "gap_gate",
+  "length": 24,
+  "min_depth": 0,
+  "start": false,
+  "obstacles": [
+    {
+      "type": "slab",
+      "x": -7,
+      "y": 6,
+      "w": 10,
+      "h": 2.0
+    },
+    {
+      "type": "slab",
+      "x": 7,
+      "y": 6,
+      "w": 10,
+      "h": 2.0
+    }
+  ],
+  "stars": [
+    {
+      "x": 0,
+      "y": 6
+    },
+    {
+      "x": 0,
+      "y": 16
+    }
+  ]
+}

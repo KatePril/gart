@@ -1,0 +1,28 @@
+{
+  "id": "beam_sweep",
+  "length": 22,
+  "min_depth": 0,
+  "start": false,
+  "obstacles": [
+    {
+      "type": "beam",
+      "x": -9,
+      "y": 10,
+      "w": 6.0,
+      "h": 1.5,
+      "x_min": -9,
+      "x_max": 9,
+      "speed": 5.0
+    }
+  ],
+  "stars": [
+    {
+      "x": -8,
+      "y": 4
+    },
+    {
+      "x": 8,
+      "y": 18
+    }
+  ]
+}

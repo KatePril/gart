@@ -1,0 +1,38 @@
+{
+  "id": "double_beam",
+  "length": 26,
+  "min_depth": 150,
+  "start": false,
+  "obstacles": [
+    {
+      "type": "beam",
+      "x": -9,
+      "y": 6,
+      "w": 6.0,
+      "h": 1.5,
+      "x_min": -9,
+      "x_max": 9,
+      "speed": 6.0
+    },
+    {
+      "type": "beam",
+      "x": 9,
+      "y": 18,
+      "w": 6.0,
+      "h": 1.5,
+      "x_min": 9,
+      "x_max": -9,
+      "speed": 6.0
+    }
+  ],
+  "stars": [
+    {
+      "x": 0,
+      "y": 12
+    },
+    {
+      "x": -9,
+      "y": 22
+    }
+  ]
+}

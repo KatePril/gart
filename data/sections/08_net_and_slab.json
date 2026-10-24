@@ -1,0 +1,32 @@
+{
+  "id": "net_and_slab",
+  "length": 24,
+  "min_depth": 100,
+  "start": false,
+  "obstacles": [
+    {
+      "type": "net",
+      "x": -6,
+      "y": 6,
+      "w": 12,
+      "h": 3.0
+    },
+    {
+      "type": "slab",
+      "x": 6,
+      "y": 14,
+      "w": 10,
+      "h": 2.0
+    }
+  ],
+  "stars": [
+    {
+      "x": 7,
+      "y": 5
+    },
+    {
+      "x": -7,
+      "y": 18
+    }
+  ]
+}
