@@ -6,7 +6,9 @@ from src.core.scenes import Scene
 from src.fall.camera import Camera, CameraConfig
 from src.fall.obstacles import ObstacleConfig, ObstacleField
 from src.fall.physics import FallBody, PhysicsConfig
+from src.fall.progress import ProgressConfig, RunProgress
 from src.fall.shaft import ShaftGenerator, load_sections
+from src.fall.stars import StarField
 
 VIEW_ABOVE = 20.0  # meters of obstacles sent to the client above/below the camera
 VIEW_BELOW = 40.0
@@ -24,6 +26,7 @@ class FallScene(Scene):
         self.obstacle_config = ObstacleConfig.from_dict(
             self.configs.load("obstacles.json")
         )
+        self.progress_config = ProgressConfig.from_dict(self.configs.load("tiers.json"))
         self.sections = load_sections(self.configs, self.physics_config.shaft_width)
         self.axis = 0
         self.params: dict[str, Any] = {}
@@ -40,6 +43,10 @@ class FallScene(Scene):
         self.camera.snap(self.body.depth)
         self.shaft = ShaftGenerator(self.sections, seed=seed)
         self.field = ObstacleField(self.obstacle_config)
+        self.stars = StarField()
+        self.progress = RunProgress(
+            self.progress_config, self.tier_max, self.xp_multiplier
+        )
         self.time = 0.0
         self.dead = False
         self._extend_shaft()
@@ -47,6 +54,7 @@ class FallScene(Scene):
     def _extend_shaft(self) -> None:
         self.shaft.ensure(self.body.depth)
         self.field.sync(self.shaft.placed)
+        self.stars.sync(self.shaft.placed)
 
     def on_enter(
         self,
@@ -83,6 +91,12 @@ class FallScene(Scene):
         self.body.step(dt, self.axis)
         self.camera.update(dt, self.body.depth)
         self._extend_shaft()
+        self.progress.update_depth(self.body.depth)
+        picked = self.stars.collect(
+            self.body.x, self.body.depth, self.progress_config.pickup_radius
+        )
+        if picked:
+            self.progress.add_stars(len(picked))
         self._resolve_collisions()
 
     def _resolve_collisions(self) -> None:
@@ -109,4 +123,14 @@ class FallScene(Scene):
             "pixels_per_meter": self.camera_config.pixels_per_meter,
             "body_radius": self.obstacle_config.body_radius,
             "obstacles": [obstacle.to_dict(self.time) for obstacle in view],
+            "stars": [
+                {"x": star.x, "y": star.y}
+                for star in self.stars.in_range(
+                    self.camera.y - VIEW_ABOVE, self.camera.y + VIEW_BELOW
+                )
+            ],
+            "xp": self.progress.xp,
+            "tier": self.progress.tier,
+            "power": self.progress.power,
+            "stars_collected": self.progress.stars,
         }

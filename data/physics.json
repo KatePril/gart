@@ -2,9 +2,9 @@
   "base_speed": 8.0,
   "sqrt_coef": 1.4,
   "shaft_width": 24.0,
-  "lateral_accel": 45.0,
-  "lateral_max_speed": 11.0,
-  "lateral_drag": 4.0,
+  "lateral_accel": 110.0,
+  "lateral_max_speed": 22.0,
+  "lateral_drag": 6.0,
   "start_x": 0.0,
   "camera": {
     "pixels_per_meter": 22.0,

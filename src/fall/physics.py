@@ -8,9 +8,9 @@ class PhysicsConfig:
     base_speed: float = 8.0
     sqrt_coef: float = 1.4
     shaft_width: float = 24.0
-    lateral_accel: float = 45.0
-    lateral_max_speed: float = 11.0
-    lateral_drag: float = 4.0
+    lateral_accel: float = 110.0
+    lateral_max_speed: float = 22.0
+    lateral_drag: float = 6.0
     start_x: float = 0.0
 
     @classmethod

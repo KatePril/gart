@@ -50,6 +50,13 @@ function drawFall(s) {
     ctx.globalAlpha = 1;
   }
 
+  ctx.fillStyle = '#f5e663';
+  for (const st of s.stars) {
+    ctx.beginPath();
+    ctx.arc(toX(st.x), toY(st.y), 7, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
   ctx.fillStyle = s.dead ? '#e0524a' : s.slowed ? '#6fb1e8' : '#e8b04a';
   ctx.beginPath();
   ctx.arc(toX(s.x), toY(s.depth), s.body_radius * ppm, 0, Math.PI * 2);
@@ -57,6 +64,7 @@ function drawFall(s) {
 
   text(`depth ${s.depth.toFixed(0)} m`, 24, 36);
   text(`speed ${s.speed.toFixed(1)} m/s`, 24, 66);
+  text(`XP ${Math.floor(s.xp)}  tier T${s.tier}  power ${s.power.toFixed(0)}`, 24, 96);
   if (s.dead) {
     text('Destroyed - Space to retry', WIDTH / 2, HEIGHT / 2, 36, '#e0524a', 'center');
   }

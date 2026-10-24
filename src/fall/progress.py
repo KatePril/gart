@@ -1,0 +1,91 @@
+import math
+from dataclasses import dataclass
+from typing import Any
+
+from src.core.configs import ConfigError
+
+
+@dataclass(frozen=True)
+class TierConfig:
+    threshold: float
+    coef: float
+
+
+@dataclass(frozen=True)
+class ProgressConfig:
+    tiers: tuple[TierConfig, ...]
+    star_xp: float = 10
+    pickup_radius: float = 1.0
+    passive_xp: float = 1
+    passive_meters: float = 10
+
+    @classmethod
+    def from_dict(cls, data: dict[str, Any]) -> "ProgressConfig":
+        tiers = tuple(TierConfig(t["threshold"], t["coef"]) for t in data["tiers"])
+        if not tiers or tiers[0].threshold != 0:
+            raise ConfigError("tiers.json: the first tier must start at XP 0")
+        thresholds = [tier.threshold for tier in tiers]
+        if thresholds != sorted(set(thresholds)):
+            raise ConfigError("tiers.json: thresholds must be strictly increasing")
+        if data.get("passive_meters", 10) <= 0:
+            raise ConfigError("tiers.json: passive_meters must be positive")
+        return cls(
+            tiers=tiers,
+            star_xp=data.get("star_xp", 10),
+            pickup_radius=data.get("pickup_radius", 1.0),
+            passive_xp=data.get("passive_xp", 1),
+            passive_meters=data.get("passive_meters", 10),
+        )
+
+    @property
+    def top_tier(self) -> int:
+        return len(self.tiers) - 1
+
+    def clamp_tier(self, tier: int) -> int:
+        return max(0, min(tier, self.top_tier))
+
+    def tier_for_xp(self, xp: float, tier_max: int) -> int:
+        """Highest tier whose threshold is reached, never above `tier_max`."""
+        tier = 0
+        for index, config in enumerate(self.tiers):
+            if xp >= config.threshold:
+                tier = index
+        return min(tier, self.clamp_tier(tier_max))
+
+    def coef(self, tier: int) -> float:
+        return self.tiers[self.clamp_tier(tier)].coef
+
+    def power(self, xp: float, tier: int) -> float:
+        return xp * self.coef(tier)
+
+
+class RunProgress:
+
+    def __init__(
+        self, config: ProgressConfig, tier_max: int = 2, xp_multiplier: float = 1.0
+    ) -> None:
+        self.config = config
+        self.tier_max = config.clamp_tier(tier_max)
+        self.xp_multiplier = xp_multiplier
+        self.xp = 0.0
+        self.stars = 0
+        self._passive_units = 0
+
+    @property
+    def tier(self) -> int:
+        return self.config.tier_for_xp(self.xp, self.tier_max)
+
+    @property
+    def power(self) -> float:
+        return self.config.power(self.xp, self.tier)
+
+    def add_stars(self, count: int) -> None:
+        self.stars += count
+        self.xp += count * self.config.star_xp * self.xp_multiplier
+
+    def update_depth(self, depth: float) -> None:
+        units = math.floor(max(depth, 0.0) / self.config.passive_meters)
+        if units > self._passive_units:
+            gained = units - self._passive_units
+            self._passive_units = units
+            self.xp += gained * self.config.passive_xp * self.xp_multiplier
