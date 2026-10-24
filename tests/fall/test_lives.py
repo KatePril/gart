@@ -1,0 +1,243 @@
+import pytest
+
+from src.fall.progress import RunProgress
+from src.fall.scene import FallScene
+
+STEP = 1 / 60
+
+
+def new_scene(**params):
+    scene = FallScene()
+    scene.on_enter(seed=1, **params)
+    return scene
+
+
+def first_obstacle(scene, kind="slab"):
+    return next(o for o in scene.field.in_range(0, scene.shaft.bottom) if o.kind == kind)
+
+
+def kill(scene):
+    """Places the body inside a slab and runs one tick, so it dies."""
+    scene.invulnerable = 0.0
+    obstacle = first_obstacle(scene)
+    scene.body.depth = obstacle.top + obstacle.h / 2
+    scene.body.x = obstacle.x
+    scene.update(STEP)
+    assert scene.dead
+
+
+def teleport(scene, depth):
+    """Jumps to `depth` and ticks once, ignoring whatever obstacle is there."""
+    scene.invulnerable = 999.0
+    scene.body.depth = depth
+    scene.update(STEP)
+    scene.invulnerable = 0.0
+
+
+def wait_for_respawn(scene):
+    for _ in range(int(scene.physics_config.death_delay / STEP) + 2):
+        scene.update(STEP)
+
+
+# --- lives ---
+
+
+def test_starts_with_max_lives():
+    assert new_scene().lives == 3
+    assert new_scene(max_lives=1).lives == 1
+
+
+def test_death_costs_one_life():
+    scene = new_scene()
+    kill(scene)
+    assert scene.lives == 2
+    assert scene.snapshot()["lives"] == 2
+
+
+def test_net_does_not_cost_a_life():
+    scene = new_scene()
+    obstacle = first_obstacle(scene, "net")
+    scene.body.depth = obstacle.top + obstacle.h / 2
+    scene.body.x = obstacle.x
+    scene.update(STEP)
+    assert scene.lives == 3 and not scene.dead
+
+
+def test_respawn_waits_for_death_delay():
+    scene = new_scene()
+    kill(scene)
+    scene.update(STEP)
+    assert scene.dead
+    wait_for_respawn(scene)
+    assert not scene.dead
+
+
+# --- tier loss ---
+
+
+def test_death_drops_one_tier_and_resets_xp_to_lower_threshold():
+    scene = new_scene()
+    scene.progress.xp = 350  # T2
+    assert scene.progress.tier == 2
+    kill(scene)
+    assert scene.progress.tier == 1
+    assert scene.progress.xp == 100
+
+
+def test_death_from_t1_goes_to_t0():
+    scene = new_scene()
+    scene.progress.xp = 150
+    kill(scene)
+    assert scene.progress.tier == 0
+    assert scene.progress.xp == 0
+
+
+def test_death_at_t0_stays_t0():
+    scene = new_scene()
+    scene.progress.xp = 40
+    kill(scene)
+    assert scene.progress.tier == 0
+    assert scene.progress.xp == 0
+
+
+def test_capped_tier_loses_one_tier_not_to_cap():
+    scene = new_scene(tier_max=2)
+    scene.progress.xp = 2000  # far above T2 but capped at T2
+    kill(scene)
+    assert scene.progress.tier == 1
+    assert scene.progress.xp == 100
+
+
+def test_lose_tier_unit(config=None):
+    from src.core.configs import ConfigLoader
+    from src.fall.progress import ProgressConfig
+
+    progress = RunProgress(ProgressConfig.from_dict(ConfigLoader().load("tiers.json")), 4)
+    progress.xp = 800  # T3
+    progress.lose_tier()
+    assert (progress.tier, progress.xp) == (2, 300)
+
+
+# --- checkpoints ---
+
+
+def test_no_checkpoint_before_1000m():
+    scene = new_scene()
+    teleport(scene, 999)
+    assert scene.checkpoint == 0
+
+
+def test_checkpoint_every_1000m():
+    scene = new_scene()
+    for depth, expected in [(1000, 1000), (1990, 1000), (2500, 2000), (3100, 3000)]:
+        teleport(scene, depth)
+        assert scene.checkpoint == expected
+
+
+def test_respawn_at_last_checkpoint():
+    scene = new_scene()
+    teleport(scene, 2300)
+    kill(scene)
+    wait_for_respawn(scene)
+    assert scene.body.depth == pytest.approx(2000, abs=10)
+    assert scene.body.x == 0
+    assert scene.body.vx == 0
+    assert scene.lives == 2
+
+
+def test_respawn_before_first_checkpoint_goes_to_start():
+    scene = new_scene()
+    kill(scene)
+    wait_for_respawn(scene)
+    assert scene.body.depth < 5
+    assert scene.lives == 2
+
+
+def test_checkpoint_never_moves_back():
+    scene = new_scene()
+    teleport(scene, 1200)
+    kill(scene)
+    wait_for_respawn(scene)
+    assert scene.checkpoint == 1000
+
+
+def test_respawn_clears_slow():
+    scene = new_scene()
+    scene.body.apply_slow(0.7, 2.0)
+    kill(scene)
+    wait_for_respawn(scene)
+    assert scene.body.speed_factor == 1.0
+
+
+def test_respawn_invulnerability_then_vulnerable_again():
+    scene = new_scene()
+    kill(scene)
+    wait_for_respawn(scene)
+    assert scene.snapshot()["invulnerable"]
+    obstacle = first_obstacle(scene)
+    scene.body.depth = obstacle.top + obstacle.h / 2
+    scene.body.x = obstacle.x
+    scene.update(STEP)
+    assert not scene.dead  # protected right after respawn
+    for _ in range(int(scene.physics_config.respawn_invulnerability / STEP) + 2):
+        scene.update(STEP)
+    assert not scene.snapshot()["invulnerable"]
+    scene.body.depth = obstacle.top + obstacle.h / 2
+    scene.body.x = obstacle.x
+    scene.update(STEP)
+    assert scene.dead
+
+
+def test_stars_stay_collected_after_respawn():
+    scene = new_scene()
+    star = scene.stars.in_range(0, scene.shaft.bottom)[0]
+    scene.body.depth = star.y - 0.01
+    scene.body.x = star.x
+    scene.update(STEP)
+    collected = set(scene.stars.collected)
+    assert collected
+    kill(scene)
+    wait_for_respawn(scene)
+    assert scene.stars.collected >= collected
+
+
+# --- last life ---
+
+
+def test_last_life_lost_restarts_run_from_start():
+    scene = new_scene(max_lives=1)
+    teleport(scene, 2300)
+    scene.progress.xp = 500
+    kill(scene)
+    assert scene.snapshot()["run_over"]
+    wait_for_respawn(scene)
+    assert not scene.dead
+    assert scene.body.depth < 5
+    assert scene.lives == 1
+    assert scene.checkpoint == 0
+    assert scene.progress.xp < 10
+    assert scene.progress.stars == 0
+    assert scene.stars.collected == set()
+
+
+def test_losing_all_lives_one_by_one_restarts_run():
+    scene = new_scene(max_lives=3)
+    for expected in (2, 1):
+        kill(scene)
+        assert scene.lives == expected
+        assert not scene.snapshot()["run_over"]
+        wait_for_respawn(scene)
+    kill(scene)
+    assert scene.snapshot()["run_over"]
+    wait_for_respawn(scene)
+    assert scene.lives == 3
+    assert scene.body.depth < 5
+
+
+def test_last_life_death_does_not_apply_tier_loss_before_reset():
+    scene = new_scene(max_lives=1)
+    scene.progress.xp = 350
+    kill(scene)
+    assert scene.progress.xp >= 350  # no tier loss: the run restarts anyway
+    wait_for_respawn(scene)
+    assert scene.progress.xp < 10
