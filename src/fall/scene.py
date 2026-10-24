@@ -5,9 +5,11 @@ from src.core.configs import ConfigLoader
 from src.core.input import Action
 from src.core.scenes import Scene
 from src.fall.camera import Camera, CameraConfig
+from src.fall.gates import GateConfig, GateTrack
 from src.fall.obstacles import ObstacleConfig, ObstacleField
 from src.fall.physics import FallBody, PhysicsConfig
 from src.fall.progress import ProgressConfig, RunProgress
+from src.fall.run_result import RunResult
 from src.fall.shaft import ShaftGenerator, load_sections
 from src.fall.stars import StarField
 
@@ -28,9 +30,12 @@ class FallScene(Scene):
             self.configs.load("obstacles.json")
         )
         self.progress_config = ProgressConfig.from_dict(self.configs.load("tiers.json"))
+        self.gate_config = GateConfig.from_dict(self.configs.load("gates.json"))
         self.sections = load_sections(self.configs, self.physics_config.shaft_width)
         self.axis = 0
         self.seed: int | None = None
+        self.mode = "normal"
+        self.last_result: RunResult | None = None
         # Parameters of the fall phase (stage 3 plugs milestones and hardcore through these).
         self.tier_max = 2
         self.max_lives = 3
@@ -39,13 +44,15 @@ class FallScene(Scene):
         self._reset()
 
     def _reset(self) -> None:
-        """Starts a fresh run from depth 0 with full lives, XP and stars."""
         self.body = FallBody(self.physics_config)
         self.camera = Camera(self.camera_config)
         self.camera.snap(self.body.depth)
         self.shaft = ShaftGenerator(self.sections, seed=self.seed)
         self.field = ObstacleField(self.obstacle_config)
         self.stars = StarField()
+        self.gates = GateTrack(
+            self.gate_config, self.physics_config.shaft_width, seed=self.seed
+        )
         self.progress = RunProgress(
             self.progress_config, self.tier_max, self.xp_multiplier
         )
@@ -60,7 +67,9 @@ class FallScene(Scene):
 
     def _extend_shaft(self) -> None:
         self.shaft.ensure(self.body.depth)
-        self.field.sync(self.shaft.placed)
+        # Gates first: obstacles near a gate are left out of the field.
+        self.gates.ensure(self.shaft.bottom + self.gate_config.clear_margin)
+        self.field.sync(self.shaft.placed, self.gates.bands())
         self.stars.sync(self.shaft.placed)
 
     def on_enter(
@@ -70,8 +79,10 @@ class FallScene(Scene):
         mod_unlocked: bool = False,
         xp_multiplier: float = 1.0,
         seed: int | None = None,
+        mode: str = "normal",
         **_: Any,
     ) -> None:
+        self.mode = mode
         self.tier_max = tier_max
         self.max_lives = max_lives
         self.mod_unlocked = mod_unlocked
@@ -101,6 +112,24 @@ class FallScene(Scene):
         if picked:
             self.progress.add_stars(len(picked))
         self._resolve_collisions()
+        if not self.dead and self.gates.hit(self.body.x, self.body.depth):
+            self._launch()
+
+    def build_result(self) -> RunResult:
+        return RunResult(
+            tier=self.progress.tier,
+            xp=self.progress.xp,
+            stars=self.progress.stars,
+            depth=self.body.depth,
+            power=self.progress.power,
+            lives_left=self.lives,
+            mode=self.mode,
+        )
+
+    def _launch(self) -> None:
+        self.last_result = self.build_result()
+        if self.manager is not None:
+            self.manager.switch("strike", run_result=self.last_result.to_dict())
 
     def _update_checkpoint(self) -> None:
         self.max_depth = max(self.max_depth, self.body.depth)
@@ -131,7 +160,6 @@ class FallScene(Scene):
         self._respawn()
 
     def _respawn(self) -> None:
-        """Puts the body back at the last checkpoint, briefly invulnerable."""
         self.body = FallBody(self.physics_config, depth=self.checkpoint)
         self.camera.snap(self.body.depth)
         self.dead = False
@@ -163,6 +191,9 @@ class FallScene(Scene):
             "stars": [
                 {"x": star.x, "y": star.y}
                 for star in self.stars.in_range(view_top, view_bottom)
+            ],
+            "gates": [
+                gate.to_dict() for gate in self.gates.in_range(view_top, view_bottom)
             ],
             "xp": self.progress.xp,
             "tier": self.progress.tier,

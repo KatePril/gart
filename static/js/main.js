@@ -50,6 +50,17 @@ function drawFall(s) {
     ctx.globalAlpha = 1;
   }
 
+  for (const g of s.gates) {
+    const gx = toX(g.x - g.w / 2);
+    ctx.fillStyle = '#2f9e6f';
+    ctx.fillRect(gx - 8, toY(g.y), 8, g.h * ppm);
+    ctx.fillRect(gx + g.w * ppm, toY(g.y), 8, g.h * ppm);
+    ctx.globalAlpha = 0.25;
+    ctx.fillRect(gx, toY(g.y), g.w * ppm, g.h * ppm);
+    ctx.globalAlpha = 1;
+    text('LAUNCH', toX(g.x), toY(g.y) - 8, 16, '#2f9e6f', 'center');
+  }
+
   ctx.fillStyle = '#f5e663';
   for (const st of s.stars) {
     ctx.beginPath();
@@ -83,8 +94,12 @@ function render() {
     text(state.title, WIDTH / 2, HEIGHT / 2 - 20, 64, '#e8b04a', 'center');
     text(state.hint, WIDTH / 2, HEIGHT / 2 + 30, 24, '#9fb3c8', 'center');
   } else if (state.scene === 'strike') {
-    text(`Strike stub: ${JSON.stringify(state.run_result)}`, 24, 40);
-    text(state.hint, 24, 76);
+    text('Strike (stub) - RunResult', 24, 40, 28, '#e8b04a');
+    Object.entries(state.run_result).forEach(([key, value], i) => {
+      const shown = typeof value === 'number' ? Number(value.toFixed(1)) : value;
+      text(`${key}: ${shown}`, 24, 90 + i * 32);
+    });
+    text(state.hint, 24, 90 + 8 * 32);
   } else {
     text('Connecting...', 24, 40);
   }

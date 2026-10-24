@@ -1,4 +1,5 @@
 from bisect import bisect_right
+from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Any
 
@@ -91,10 +92,15 @@ class ObstacleField:
         self._synced = 0
         self._max_height = 0.0
 
-    def sync(self, placed: list[PlacedSection]) -> None:
-        """Adds obstacles of sections generated since the last call."""
+    def sync(
+        self,
+        placed: list[PlacedSection],
+        blocked: Sequence[tuple[float, float]] = (),
+    ) -> None:
         for section in placed[self._synced :]:
             for obstacle in sorted(build_obstacles(section), key=lambda o: o.top):
+                if any(obstacle.top < b and obstacle.bottom > a for a, b in blocked):
+                    continue
                 self._obstacles.append(obstacle)
                 self._tops.append(obstacle.top)
                 self._max_height = max(self._max_height, obstacle.h)
