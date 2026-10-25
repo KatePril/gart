@@ -15,3 +15,10 @@ export function setupCanvas(canvas) {
   window.addEventListener('resize', () => fitCanvas(canvas));
   return canvas.getContext('2d');
 }
+
+export function drawText(ctx, str, x, y, size = 24, color = '#9fb3c8', align = 'left') {
+  ctx.fillStyle = color;
+  ctx.font = `${size}px monospace`;
+  ctx.textAlign = align;
+  ctx.fillText(str, x, y);
+}

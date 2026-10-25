@@ -1,7 +1,9 @@
 import { HEIGHT, WIDTH, setupCanvas } from './canvas.js';
+import { createHud } from './hud.js';
 import { setupInput } from './input.js';
 
 const ctx = setupCanvas(document.getElementById('game'));
+const hud = createHud(ctx);
 const FOCUS_Y = HEIGHT * 0.35; // screen row where the camera focus depth is drawn
 
 const OBSTACLE_COLORS = { slab: '#7b8794', beam: '#d9822b', net: '#4fa3a5' };
@@ -75,18 +77,15 @@ function drawFall(s) {
   ctx.fill();
   ctx.globalAlpha = 1;
 
-  text(`depth ${s.depth.toFixed(0)} m`, 24, 36);
-  text(`speed ${s.speed.toFixed(1)} m/s`, 24, 66);
-  text(`XP ${Math.floor(s.xp)}  tier T${s.tier}  power ${s.power.toFixed(0)}`, 24, 96);
-  text(`lives ${'♥'.repeat(s.lives)}${'·'.repeat(s.max_lives - s.lives)}`, 24, 126);
-  text(`checkpoint ${s.checkpoint} m`, 24, 156);
+  hud.draw(s);
   if (s.dead) {
     const msg = s.run_over ? 'Last life lost - back to the start' : 'Destroyed - respawning';
     text(msg, WIDTH / 2, HEIGHT / 2, 36, '#e0524a', 'center');
   }
 }
 
-function render() {
+function render(now) {
+  hud.frame(now);
   ctx.clearRect(0, 0, WIDTH, HEIGHT);
   if (state.scene === 'fall') {
     drawFall(state);
