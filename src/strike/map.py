@@ -1,6 +1,7 @@
+import math
 from dataclasses import dataclass
 
-from src.strike.config import StrikeConfig
+from src.strike.config import SectorTypeConfig, StrikeConfig
 
 
 @dataclass
@@ -55,3 +56,11 @@ class TacticalMap:
     @staticmethod
     def cheb(a: Sector, b: Sector) -> int:
         return max(abs(a.x - b.x), abs(a.y - b.y))
+
+
+def destruction_percent(tactical_map: TacticalMap, types: dict[str, SectorTypeConfig]) -> float:
+    if all(sector.destroyed for sector in tactical_map.sectors):
+        return 100.0
+    total = sum(types[sector.type].weight for sector in tactical_map.sectors)
+    lost = sum(types[sector.type].weight for sector in tactical_map.sectors if sector.destroyed)
+    return min(100.0 * lost / total, math.nextafter(100.0, 0.0))
