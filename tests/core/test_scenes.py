@@ -2,7 +2,8 @@ import pytest
 
 from src.core.input import Action
 from src.core.scenes import Scene, SceneManager
-from src.core.stubs import MenuScene, StrikeScene
+from src.core.stubs import MenuScene
+from src.strike.scene import StrikeScene
 
 
 class Probe(Scene):
@@ -57,11 +58,24 @@ def test_menu_confirm_opens_hub():
     assert manager.current is hub
 
 
-def test_strike_stub_shows_run_result_and_returns_to_menu():
+def test_strike_shows_run_result_and_report_returns_to_hub():
+    run_result = {
+        "tier": 2,
+        "xp": 150.0,
+        "stars": 3,
+        "depth": 900.0,
+        "power": 300.0,
+        "lives_left": 2,
+        "mode": "normal",
+    }
     manager = SceneManager()
-    manager.register(MenuScene())
+    hub = Probe()
+    hub.name = "hub"
+    manager.register(hub)
     manager.register(StrikeScene())
-    manager.switch("strike", run_result={"tier": 2})
-    assert manager.snapshot()["run_result"] == {"tier": 2}
-    manager.handle_input({Action.CONFIRM}, 0)
-    assert manager.current.name == "menu"
+    manager.switch("strike", run_result=run_result)
+    assert manager.snapshot()["run_result"] == run_result
+    for _ in range(4):
+        assert manager.current.name == "strike"
+        manager.handle_input({Action.CONFIRM}, 0)
+    assert manager.current is hub

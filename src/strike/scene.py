@@ -1,0 +1,167 @@
+from enum import StrEnum
+from typing import Any
+
+from src.campaign.state import CampaignState
+from src.core.configs import ConfigLoader
+from src.core.input import Action
+from src.core.scenes import Scene
+from src.fall.run_result import RunResult
+from src.strike import texts
+from src.strike.aiming import Slider, aim_window, impact_cell
+from src.strike.config import StrikeConfig
+from src.strike.map import Sector
+
+RUN_RESULT_KEYS = ("tier", "xp", "stars", "depth", "power", "lives_left", "mode")
+
+
+class RunResultError(ValueError):
+    pass
+
+
+class Phase(StrEnum):
+    SELECT = "select"
+    AIM_X = "aim_x"
+    AIM_Y = "aim_y"
+    REPORT = "report"
+
+
+def parse_run_result(raw: Any) -> RunResult:
+    if raw is None:
+        raise RunResultError("run_result: missing")
+    if not isinstance(raw, dict):
+        raise RunResultError("run_result: must be a dict")
+    for key in RUN_RESULT_KEYS:
+        if key not in raw:
+            raise RunResultError(f"run_result: missing key '{key}'")
+    return RunResult(**{key: raw[key] for key in RUN_RESULT_KEYS})
+
+
+class StrikeScene(Scene):
+    name = "strike"
+
+    def __init__(
+        self,
+        configs: ConfigLoader | None = None,
+        state: CampaignState | None = None,
+    ) -> None:
+        super().__init__()
+        self.configs = configs or ConfigLoader()
+        self.config = StrikeConfig.from_dict(self.configs.load("sectors.json"))
+        self.state = state or CampaignState.new(self.config)
+        self._reset()
+
+    def _reset(self) -> None:
+        self.run_result: RunResult | None = None
+        self.phase = Phase.SELECT
+        self.cursor_id: str | None = None
+        self.target_id: str | None = None
+        self.impact_id: str | None = None
+        self.slider_x = Slider()
+        self.slider_y = Slider()
+
+    def _selectable(self) -> list[Sector]:
+        return [sector for sector in self.state.tactical_map.sectors if not sector.destroyed]
+
+    def on_enter(self, **params: Any) -> None:
+        run_result = parse_run_result(params.get("run_result"))
+        self._reset()
+        self.run_result = run_result
+        selectable = self._selectable()
+        if selectable:
+            self.cursor_id = selectable[0].id
+        else:
+            self.phase = Phase.REPORT
+
+    def handle_input(self, pressed: set[Action], axis: int) -> None:
+        if self.phase is Phase.SELECT:
+            self._handle_select(pressed)
+        elif Action.CONFIRM in pressed:
+            self._confirm()
+
+    def _handle_select(self, pressed: set[Action]) -> None:
+        if Action.LEFT in pressed:
+            self._move_cursor(-1)
+        if Action.RIGHT in pressed:
+            self._move_cursor(1)
+        if Action.CONFIRM in pressed:
+            self._confirm()
+
+    def _move_cursor(self, step: int) -> None:
+        selectable = self._selectable()
+        ids = [sector.id for sector in selectable]
+        index = ids.index(self.cursor_id)
+        self.cursor_id = ids[(index + step) % len(ids)]
+
+    def _confirm(self) -> None:
+        if self.phase is Phase.SELECT:
+            self.target_id = self.cursor_id
+            self.phase = Phase.AIM_X
+        elif self.phase is Phase.AIM_X:
+            self.slider_x.stop()
+            self.phase = Phase.AIM_Y
+        elif self.phase is Phase.AIM_Y:
+            self.slider_y.stop()
+            self._resolve()
+        elif self.manager is not None:
+            self.manager.switch("hub")
+
+    def _resolve(self) -> None:
+        target = self.state.tactical_map.sector(self.target_id)
+        cx, cy = impact_cell(
+            target, self.slider_x.p, self.slider_y.p, self.config.grid, self.config.aiming
+        )
+        self.impact_id = self.state.tactical_map.at(cx, cy).id
+        self.state.record_strike(self.run_result.depth, self.run_result.stars)
+        self.phase = Phase.REPORT
+
+    def update(self, dt: float) -> None:
+        sweep_time = self.config.aiming.sweep_time
+        if self.phase is Phase.AIM_X:
+            self.slider_x.update(dt, sweep_time)
+        elif self.phase is Phase.AIM_Y:
+            self.slider_y.update(dt, sweep_time)
+
+    def _windows(self) -> tuple[list[float] | None, list[float] | None]:
+        if self.target_id is None:
+            return None, None
+        target = self.state.tactical_map.sector(self.target_id)
+        window = self.config.aiming.window_cells
+        x_window = aim_window(target.x, self.config.grid.cols, window)
+        y_window = aim_window(target.y, self.config.grid.rows, window)
+        return list(x_window), list(y_window)
+
+    def _active_axis(self) -> str | None:
+        if self.phase is Phase.AIM_X:
+            return "x"
+        if self.phase is Phase.AIM_Y:
+            return "y"
+        return None
+
+    def snapshot(self) -> dict[str, Any]:
+        x_window, y_window = self._windows()
+        in_report = self.phase is Phase.REPORT
+        return {
+            "phase": self.phase.value,
+            "run_result": self.run_result.to_dict() if self.run_result else None,
+            "projectile": {
+                "tier": self.run_result.tier if self.run_result else 0,
+                "power": self.run_result.power if self.run_result else 0.0,
+            },
+            "campaign": self.state.to_dict(),
+            "grid": {"cols": self.state.tactical_map.cols, "rows": self.state.tactical_map.rows},
+            "labels": {name: kind.label for name, kind in self.config.types.items()},
+            "cursor_id": self.cursor_id if self.phase is Phase.SELECT else None,
+            "target_id": self.target_id,
+            "slider": {
+                "x": self.slider_x.p,
+                "y": self.slider_y.p,
+                "window_x": x_window,
+                "window_y": y_window,
+                "active": self._active_axis(),
+            },
+            "report": (
+                {"target_id": self.target_id, "impact_id": self.impact_id} if in_report else None
+            ),
+            "captions": dict(texts.STRIKE_CAPTIONS),
+            "hint": texts.HINTS[self.phase.value],
+        }

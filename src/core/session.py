@@ -1,4 +1,6 @@
 import asyncio
+import json
+import os
 import random
 import time
 from typing import Any
@@ -8,15 +10,49 @@ from src.campaign.state import CampaignState
 from src.core.configs import ConfigLoader
 from src.core.input import InputState
 from src.core.loop import PHYSICS_STEP, FixedStepLoop
-from src.core.scenes import SceneManager
-from src.core.stubs import MenuScene, StrikeScene
+from src.core.scenes import Scene, SceneManager
+from src.core.stubs import MenuScene
 from src.fall.scene import FallScene
 from src.strike.config import StrikeConfig
+from src.strike.scene import StrikeScene
+
+DEV_RUN_RESULT_ENV = "GART_DEV_RUN_RESULT"
+
+
+def read_dev_run_result() -> dict[str, Any] | None:
+    raw = os.environ.get(DEV_RUN_RESULT_ENV, "").strip()
+    if not raw:
+        return None
+    try:
+        value = json.loads(raw)
+    except json.JSONDecodeError as error:
+        raise ValueError(f"{DEV_RUN_RESULT_ENV}: invalid JSON ({error.msg})") from error
+    if not isinstance(value, dict):
+        raise ValueError(f"{DEV_RUN_RESULT_ENV}: must be a JSON object")
+    return value
+
+
+class DevFallScene(Scene):
+    name = "fall"
+
+    def __init__(self, run_result: dict[str, Any]) -> None:
+        super().__init__()
+        self.run_result = dict(run_result)
+
+    def update(self, dt: float) -> None:
+        if self.manager is not None:
+            self.manager.switch("strike", run_result=dict(self.run_result))
 
 
 class GameSession:
 
-    def __init__(self, seed: int | None = None) -> None:
+    def __init__(
+        self,
+        seed: int | None = None,
+        dev_run_result: dict[str, Any] | None = None,
+    ) -> None:
+        if dev_run_result is None:
+            dev_run_result = read_dev_run_result()
         self.input = InputState()
         self.scenes = SceneManager()
         configs = ConfigLoader()
@@ -25,8 +61,11 @@ class GameSession:
         state = CampaignState.new(StrikeConfig.from_dict(configs.load("sectors.json")))
         self.scenes.register(MenuScene())
         self.scenes.register(HubScene(configs=configs, state=state, rng=hub_rng))
-        self.scenes.register(FallScene(configs))
-        self.scenes.register(StrikeScene())
+        if dev_run_result is None:
+            self.scenes.register(FallScene(configs))
+        else:
+            self.scenes.register(DevFallScene(dev_run_result))
+        self.scenes.register(StrikeScene(configs=configs, state=state))
         self.scenes.switch("menu")
         self.loop = FixedStepLoop(self._tick)
 

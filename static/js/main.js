@@ -116,6 +116,45 @@ function drawHub(s) {
   text(s.hint, 24, HEIGHT - 30, 22);
 }
 
+function sliderBar(p, width = 40) {
+  const at = Math.min(width - 1, Math.floor(p * width));
+  return `[${'-'.repeat(at)}|${'-'.repeat(width - 1 - at)}]`;
+}
+
+function drawStrike(s) {
+  const c = s.captions;
+  const shown = (value) => (typeof value === 'number' ? Number(value.toFixed(1)) : value);
+  const byId = Object.fromEntries(s.campaign.sectors.map((sector) => [sector.id, sector]));
+  const name = (id) => (id && byId[id] ? s.labels[byId[id].type] ?? byId[id].type : '-');
+  text(`${c.tier}: ${s.projectile.tier}   ${c.power}: ${shown(s.projectile.power)}`, 24, 40, 28, '#e8b04a');
+
+  const cellW = 140;
+  const cellH = 56;
+  s.campaign.sectors.forEach((sector) => {
+    const cx = 24 + sector.x * cellW;
+    const cy = 90 + sector.y * cellH;
+    const isCursor = sector.id === s.cursor_id;
+    const isTarget = sector.id === s.target_id;
+    const color = sector.destroyed ? '#4d6480' : isCursor ? '#f5e663' : isTarget ? '#e0524a' : '#9fb3c8';
+    const mark = sector.destroyed ? 'X' : `${c.hp} ${shown(sector.hp)}`;
+    const edge = isCursor ? ['>', '<'] : isTarget ? ['[', ']'] : ['', ''];
+    text(`${edge[0]}${s.labels[sector.type] ?? sector.type}${edge[1]}`, cx, cy, 14, color);
+    text(mark, cx, cy + 20, 14, color);
+  });
+
+  const infoY = 90 + s.grid.rows * cellH + 30;
+  if (s.cursor_id) text(`${c.cursor}: ${name(s.cursor_id)}`, 24, infoY, 22);
+  if (s.target_id) text(`${c.target}: ${name(s.target_id)}`, 24, infoY + 32, 22);
+  if (s.phase === 'aim_x' || s.phase === 'aim_y') {
+    text(`${c.slider_x}: ${sliderBar(s.slider.x)}`, 24, infoY + 64, 22);
+    text(`${c.slider_y}: ${sliderBar(s.slider.y)}`, 24, infoY + 96, 22);
+  }
+  if (s.report) {
+    text(`${c.impact}: ${name(s.report.impact_id)}`, 24, infoY + 64, 22, '#e0524a');
+  }
+  text(s.hint, 24, HEIGHT - 30, 22);
+}
+
 function render(now) {
   hud.frame(now);
   ctx.clearRect(0, 0, WIDTH, HEIGHT);
@@ -127,12 +166,7 @@ function render(now) {
   } else if (state.scene === 'hub') {
     drawHub(state);
   } else if (state.scene === 'strike') {
-    text('Strike (stub) - RunResult', 24, 40, 28, '#e8b04a');
-    Object.entries(state.run_result).forEach(([key, value], i) => {
-      const shown = typeof value === 'number' ? Number(value.toFixed(1)) : value;
-      text(`${key}: ${shown}`, 24, 90 + i * 32);
-    });
-    text(state.hint, 24, 90 + 8 * 32);
+    drawStrike(state);
   } else {
     text('Connecting...', 24, 40);
   }

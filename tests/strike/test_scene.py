@@ -1,0 +1,392 @@
+import json
+from dataclasses import replace
+
+import pytest
+
+from src.campaign.state import CampaignState
+from src.core.input import Action
+from src.core.scenes import Scene, SceneManager
+from src.core.session import GameSession
+from src.strike import texts
+from src.strike.scene import RUN_RESULT_KEYS, RunResultError, StrikeScene
+from tests.fall.test_run_flow import STEP, fly_to_gate, start_fall
+
+RUN_RESULT = {
+    "tier": 2,
+    "xp": 150.0,
+    "stars": 3,
+    "depth": 900.0,
+    "power": 300.0,
+    "lives_left": 2,
+    "mode": "normal",
+}
+
+
+class HubProbe(Scene):
+    name = "hub"
+
+
+def build(destroyed=(), run_result=None, state=None, window_cells=None):
+    scene = StrikeScene(state=state)
+    if window_cells is not None:
+        aiming = replace(scene.config.aiming, window_cells=window_cells)
+        scene.config = replace(scene.config, aiming=aiming)
+    manager = SceneManager()
+    manager.register(HubProbe())
+    manager.register(scene)
+    for sector_id in destroyed:
+        scene.state.tactical_map.sector(sector_id).destroyed = True
+    manager.switch("strike", run_result=run_result or dict(RUN_RESULT))
+    return manager, scene
+
+
+def press(manager, *actions, axis=0):
+    manager.handle_input(set(actions), axis)
+
+
+def all_ids():
+    return [sector.id for sector in StrikeScene().state.tactical_map.sectors]
+
+
+def sweep(scene, seconds):
+    steps = 60
+    for _ in range(steps):
+        scene.update(seconds / steps)
+
+
+def tap_space(session):
+    session.input.key_down("Space")
+    session.advance(STEP)
+    session.input.key_up("Space")
+
+
+def test_entry_starts_in_select_on_first_sector():
+    _, scene = build()
+    snap = scene.snapshot()
+    assert snap["phase"] == "select"
+    assert snap["cursor_id"] == "x0y0"
+    assert snap["target_id"] is None
+
+
+def test_entry_cursor_skips_destroyed_first_sectors():
+    _, scene = build(destroyed=("x0y0", "x1y0"))
+    assert scene.snapshot()["cursor_id"] == "x2y0"
+
+
+def test_right_and_left_step_and_wrap():
+    manager, scene = build()
+    ids = all_ids()
+    press(manager, Action.RIGHT)
+    assert scene.cursor_id == ids[1]
+    press(manager, Action.LEFT)
+    assert scene.cursor_id == ids[0]
+    press(manager, Action.LEFT)
+    assert scene.cursor_id == ids[-1]
+    press(manager, Action.RIGHT)
+    assert scene.cursor_id == ids[0]
+
+
+def test_cursor_order_is_row_major():
+    manager, scene = build()
+    visited = []
+    for _ in range(7):
+        visited.append(scene.cursor_id)
+        press(manager, Action.RIGHT)
+    assert visited == ["x0y0", "x1y0", "x2y0", "x3y0", "x4y0", "x5y0", "x0y1"]
+
+
+def test_cursor_never_lands_on_destroyed_sector_over_full_cycle():
+    destroyed = ("x1y0", "x3y0", "x5y4", "x0y2")
+    manager, scene = build(destroyed=destroyed)
+    for step in (Action.RIGHT, Action.LEFT):
+        for _ in range(40):
+            press(manager, step)
+            assert scene.cursor_id not in destroyed
+
+
+def test_cursor_visits_every_selectable_sector_once_per_cycle():
+    destroyed = ("x1y0", "x3y0", "x5y4")
+    manager, scene = build(destroyed=destroyed)
+    seen = [scene.cursor_id]
+    for _ in range(len(all_ids()) - len(destroyed) - 1):
+        press(manager, Action.RIGHT)
+        seen.append(scene.cursor_id)
+    assert len(set(seen)) == len(all_ids()) - len(destroyed)
+    press(manager, Action.RIGHT)
+    assert scene.cursor_id == seen[0]
+
+
+def test_single_remaining_sector_keeps_cursor():
+    keep = "x4y3"
+    manager, scene = build(destroyed=[sid for sid in all_ids() if sid != keep])
+    assert scene.cursor_id == keep
+    for step in (Action.RIGHT, Action.LEFT, Action.RIGHT):
+        press(manager, step)
+        assert scene.cursor_id == keep
+
+
+def test_held_axis_does_not_move_cursor():
+    manager, scene = build()
+    for axis in (1, -1):
+        for _ in range(100):
+            press(manager, axis=axis)
+            scene.update(STEP)
+    assert scene.cursor_id == "x0y0"
+    assert scene.phase == "select"
+
+
+def test_confirm_sets_target_and_enters_aim_x():
+    manager, scene = build(window_cells=2.0)
+    press(manager, Action.RIGHT)
+    press(manager, Action.CONFIRM)
+    snap = scene.snapshot()
+    assert snap["phase"] == "aim_x"
+    assert snap["target_id"] == "x1y0"
+    assert snap["slider"]["window_x"] == [0.5, 2.5]
+    assert snap["slider"]["window_y"] == [0.0, 1.5]
+
+
+def test_cursor_key_in_same_tick_as_confirm_uses_new_cursor():
+    manager, scene = build()
+    press(manager, Action.RIGHT, Action.CONFIRM)
+    assert scene.target_id == "x1y0"
+
+
+def test_aim_x_moves_only_x():
+    manager, scene = build()
+    press(manager, Action.CONFIRM)
+    sweep(scene, scene.config.aiming.sweep_time)
+    slider = scene.snapshot()["slider"]
+    assert slider["x"] == pytest.approx(1.0)
+    assert slider["y"] == 0.0
+    assert slider["active"] == "x"
+
+
+def test_select_phase_does_not_move_sliders():
+    _, scene = build()
+    sweep(scene, 5.0)
+    slider = scene.snapshot()["slider"]
+    assert (slider["x"], slider["y"], slider["active"]) == (0.0, 0.0, None)
+
+
+def test_confirm_freezes_x_and_enters_aim_y():
+    manager, scene = build()
+    press(manager, Action.CONFIRM)
+    sweep(scene, scene.config.aiming.sweep_time / 2)
+    frozen = scene.snapshot()["slider"]["x"]
+    press(manager, Action.CONFIRM)
+    assert scene.phase == "aim_y"
+    sweep(scene, 0.4)
+    slider = scene.snapshot()["slider"]
+    assert slider["x"] == frozen
+    assert slider["y"] > 0.0
+    assert slider["active"] == "y"
+
+
+def test_confirm_in_aim_y_reports_in_same_tick():
+    manager, scene = build(window_cells=2.0)
+    press(manager, Action.RIGHT, Action.CONFIRM)
+    press(manager, Action.CONFIRM)
+    press(manager, Action.CONFIRM)
+    snap = scene.snapshot()
+    assert snap["phase"] == "report"
+    assert snap["report"] == {"target_id": "x1y0", "impact_id": "x0y0"}
+    assert snap["slider"]["active"] is None
+
+
+def test_impact_cell_follows_frozen_sliders():
+    manager, scene = build(window_cells=2.0)
+    for _ in range(14):
+        press(manager, Action.RIGHT)
+    assert scene.cursor_id == "x2y2"
+    press(manager, Action.CONFIRM)
+    sweep(scene, scene.config.aiming.sweep_time)
+    press(manager, Action.CONFIRM)
+    press(manager, Action.CONFIRM)
+    assert scene.snapshot()["report"]["impact_id"] == "x3y1"
+
+
+def test_each_confirm_changes_exactly_one_phase():
+    manager, scene = build()
+    phases = [scene.phase]
+    for _ in range(3):
+        press(manager, Action.CONFIRM)
+        phases.append(scene.phase)
+    assert phases == ["select", "aim_x", "aim_y", "report"]
+
+
+def test_one_space_press_through_session_advances_one_phase():
+    session = GameSession(seed=1)
+    session.scenes.switch("strike", run_result=dict(RUN_RESULT))
+    for expected in ("aim_x", "aim_y", "report"):
+        session.input.key_down("Space")
+        for _ in range(6):
+            session.advance(STEP)
+        session.input.key_up("Space")
+        assert session.scenes.snapshot()["phase"] == expected
+    tap_space(session)
+    assert session.scenes.current.name == "hub"
+    session.advance(STEP)
+    assert session.scenes.current.name == "hub"
+
+
+@pytest.mark.parametrize("action", [Action.PAUSE, Action.MOD, Action.TELEMETRY])
+def test_pause_mod_telemetry_are_ignored_in_every_phase(action):
+    manager, scene = build()
+    for _ in range(3):
+        before = json.dumps(scene.snapshot())
+        press(manager, action)
+        assert json.dumps(scene.snapshot()) == before
+        press(manager, Action.CONFIRM)
+    press(manager, action)
+    assert manager.current is scene
+    assert scene.phase == "report"
+
+
+def test_snapshot_is_complete_and_serializable_in_every_phase():
+    manager, scene = build()
+    for _ in range(4):
+        snap = scene.snapshot()
+        json.dumps(snap)
+        assert snap["grid"] == {"cols": 6, "rows": 5}
+        assert "command_center" in snap["labels"]
+        assert all(isinstance(text, str) and text for text in snap["labels"].values())
+        assert all("destroyed" in sector for sector in snap["campaign"]["sectors"])
+        assert snap["captions"]
+        assert all(isinstance(text, str) and text for text in snap["captions"].values())
+        assert snap["hint"] == texts.HINTS[snap["phase"]]
+        assert snap["projectile"] == {"tier": 2, "power": 300.0}
+        assert snap["run_result"] == RUN_RESULT
+        if scene.phase != "report":
+            press(manager, Action.CONFIRM)
+
+
+def test_snapshot_cursor_only_in_select():
+    manager, scene = build()
+    assert scene.snapshot()["cursor_id"] == "x0y0"
+    press(manager, Action.CONFIRM)
+    assert scene.snapshot()["cursor_id"] is None
+
+
+def test_snapshot_report_is_none_before_report():
+    _, scene = build()
+    assert scene.snapshot()["report"] is None
+
+
+def test_snapshot_campaign_matches_state():
+    _, scene = build()
+    assert scene.snapshot()["campaign"] == scene.state.to_dict()
+
+
+def test_session_fall_to_gate_enters_strike_with_run_result():
+    session = GameSession(seed=1)
+    fall = start_fall(session)
+    fly_to_gate(session, fall)
+    snap = session.scenes.snapshot()
+    assert snap["scene"] == "strike"
+    assert snap["phase"] == "select"
+    assert set(snap["run_result"]) == set(RUN_RESULT_KEYS)
+    assert snap["projectile"]["tier"] == snap["run_result"]["tier"]
+    assert snap["projectile"]["power"] == snap["run_result"]["power"]
+
+
+@pytest.mark.parametrize("key", RUN_RESULT_KEYS)
+def test_missing_run_result_key_is_named(key):
+    run_result = dict(RUN_RESULT)
+    del run_result[key]
+    with pytest.raises(RunResultError, match=key):
+        StrikeScene().on_enter(run_result=run_result)
+
+
+def test_missing_run_result_is_rejected():
+    with pytest.raises(RunResultError, match="run_result"):
+        StrikeScene().on_enter()
+
+
+def test_non_dict_run_result_is_rejected():
+    with pytest.raises(RunResultError, match="run_result"):
+        StrikeScene().on_enter(run_result=[1, 2])
+
+
+def test_failed_entry_keeps_previous_state():
+    manager, scene = build()
+    press(manager, Action.CONFIRM)
+    with pytest.raises(RunResultError):
+        scene.on_enter(run_result={"tier": 1})
+    assert scene.phase == "aim_x"
+
+
+def test_reentry_resets_the_scene():
+    manager, scene = build()
+    for _ in range(3):
+        press(manager, Action.CONFIRM)
+    manager.switch("strike", run_result=dict(RUN_RESULT))
+    snap = scene.snapshot()
+    assert snap["phase"] == "select"
+    assert snap["target_id"] is None
+    assert snap["slider"]["x"] == 0.0
+
+
+def test_stub_is_gone_and_session_switches_between_scenes():
+    import src.core.stubs as stubs
+
+    assert not hasattr(stubs, "StrikeScene")
+    session = GameSession(seed=1)
+    for name in ("menu", "hub", "fall"):
+        assert session.scenes.switch(name).name == name
+    assert session.scenes.switch("strike", run_result=dict(RUN_RESULT)).name == "strike"
+    assert session.scenes.switch("menu").name == "menu"
+
+
+def test_session_shares_state_between_hub_and_strike():
+    session = GameSession(seed=1)
+    session.scenes.switch("hub")
+    hub = session.scenes.current
+    strike = session.scenes.switch("strike", run_result=dict(RUN_RESULT))
+    assert strike.state is hub.state
+
+
+def test_all_sectors_destroyed_enters_report_without_hit():
+    manager, scene = build(destroyed=all_ids())
+    snap = scene.snapshot()
+    assert snap["phase"] == "report"
+    assert snap["cursor_id"] is None
+    assert snap["report"] == {"target_id": None, "impact_id": None}
+    assert scene.state.stats.strikes == 0
+    assert scene.state.stats.max_depth == 0.0
+    assert scene.state.stats.total_stars == 0
+    press(manager, Action.CONFIRM)
+    assert manager.current.name == "hub"
+
+
+def test_strike_updates_stats_once():
+    manager, scene = build()
+    for _ in range(3):
+        press(manager, Action.CONFIRM)
+    stats = scene.state.stats
+    assert (stats.strikes, stats.max_depth, stats.total_stars) == (1, 900.0, 3)
+    press(manager, Action.RIGHT)
+    press(manager, Action.LEFT)
+    assert scene.state.stats.strikes == 1
+    press(manager, Action.CONFIRM)
+    assert manager.current.name == "hub"
+    assert scene.state.stats.strikes == 1
+
+
+def test_stats_accumulate_over_strikes_and_keep_max_depth():
+    state = StrikeScene().state
+    manager, _ = build(state=state)
+    for depth, stars in ((900.0, 3), (700.0, 2)):
+        manager.switch("strike", run_result=dict(RUN_RESULT, depth=depth, stars=stars))
+        for _ in range(4):
+            press(manager, Action.CONFIRM)
+    assert manager.current.name == "hub"
+    stats = state.stats
+    assert (stats.strikes, stats.max_depth, stats.total_stars) == (2, 900.0, 5)
+
+
+def test_injected_state_is_used():
+    state = StrikeScene().state
+    assert isinstance(state, CampaignState)
+    _, scene = build(state=state)
+    assert scene.state is state
