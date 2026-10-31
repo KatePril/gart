@@ -84,6 +84,38 @@ function drawFall(s) {
   }
 }
 
+function drawHub(s) {
+  const c = s.captions;
+  const stats = s.campaign.stats;
+  const shown = (value) => (typeof value === 'number' ? Number(value.toFixed(1)) : value);
+  text(`${c.destruction}: ${shown(s.campaign.destruction)}%`, 24, 40, 28, '#e8b04a');
+
+  const cellW = 140;
+  const cellH = 56;
+  s.campaign.sectors.forEach((sector) => {
+    const cx = 24 + sector.x * cellW;
+    const cy = 80 + sector.y * cellH;
+    const color = sector.destroyed ? '#4d6480' : '#9fb3c8';
+    const mark = sector.destroyed ? 'X' : `${c.hp} ${shown(sector.hp)}`;
+    text(s.labels[sector.type] ?? sector.type, cx, cy, 14, color);
+    text(mark, cx, cy + 20, 14, color);
+  });
+
+  const infoX = 24 + s.grid.cols * cellW + 40;
+  const lines = [
+    `${c.attempts}: ${stats.attempts}`,
+    `${c.strikes}: ${stats.strikes}`,
+    `${c.max_depth}: ${shown(stats.max_depth)}`,
+    `${c.total_stars}: ${stats.total_stars}`,
+    `${c.tier_max}: ${s.campaign.tier_max}`,
+    `${c.max_lives}: ${s.campaign.max_lives}`,
+    `${c.mod_unlocked}: ${s.campaign.mod_unlocked ? '+' : '-'}`,
+  ];
+  lines.forEach((line, i) => text(line, infoX, 100 + i * 32, 20));
+  if (s.complete) text(c.operation_complete, 24, HEIGHT - 80, 28, '#2f9e6f');
+  text(s.hint, 24, HEIGHT - 30, 22);
+}
+
 function render(now) {
   hud.frame(now);
   ctx.clearRect(0, 0, WIDTH, HEIGHT);
@@ -92,6 +124,8 @@ function render(now) {
   } else if (state.scene === 'menu') {
     text(state.title, WIDTH / 2, HEIGHT / 2 - 20, 64, '#e8b04a', 'center');
     text(state.hint, WIDTH / 2, HEIGHT / 2 + 30, 24, '#9fb3c8', 'center');
+  } else if (state.scene === 'hub') {
+    drawHub(state);
   } else if (state.scene === 'strike') {
     text('Strike (stub) - RunResult', 24, 40, 28, '#e8b04a');
     Object.entries(state.run_result).forEach(([key, value], i) => {

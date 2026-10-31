@@ -46,15 +46,15 @@ def test_empty_manager_is_safe():
     assert manager.snapshot() == {"scene": None}
 
 
-def test_menu_confirm_starts_fall():
+def test_menu_confirm_opens_hub():
     manager = SceneManager()
     manager.register(MenuScene())
-    fall = Probe()
-    fall.name = "fall"
-    manager.register(fall)
+    hub = Probe()
+    hub.name = "hub"
+    manager.register(hub)
     manager.switch("menu")
     manager.handle_input({Action.CONFIRM}, 0)
-    assert manager.current is fall
+    assert manager.current is hub
 
 
 def test_strike_stub_shows_run_result_and_returns_to_menu():

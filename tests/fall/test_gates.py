@@ -1,5 +1,6 @@
 import pytest
 
+from src.campaign.scene import HubScene
 from src.core.configs import ConfigError, ConfigLoader
 from src.core.input import Action
 from src.core.scenes import SceneManager
@@ -244,10 +245,13 @@ def test_lives_left_reflects_deaths():
 def test_strike_stub_returns_to_menu_and_new_fall_starts_clean():
     manager, fall = make_game()
     manager.register(MenuScene())
+    manager.register(HubScene())
     into_gate(fall)
     manager.update(STEP)
     manager.handle_input({Action.CONFIRM}, 0)
     assert manager.current.name == "menu"
+    manager.handle_input({Action.CONFIRM}, 0)
+    assert manager.current.name == "hub"
     manager.handle_input({Action.CONFIRM}, 0)
     assert manager.current.name == "fall"
     assert fall.body.depth == 0

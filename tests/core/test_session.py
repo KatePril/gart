@@ -35,10 +35,10 @@ def test_unknown_message_is_ignored():
     assert session.input.consume_pressed() == set()
 
 
-def test_space_in_menu_starts_fall():
+def test_space_in_menu_opens_hub():
     session = GameSession()
     session.handle_message({"type": "key_down", "code": "Space"})
-    assert session.advance(STEP)["scene"] == "fall"
+    assert session.advance(STEP)["scene"] == "hub"
 
 
 def test_menu_hint_pressed_once_does_not_skip_scenes():
@@ -46,4 +46,4 @@ def test_menu_hint_pressed_once_does_not_skip_scenes():
     session.handle_message({"type": "key_down", "code": "Space"})
     session.advance(STEP)
     assert Action.CONFIRM not in session.input.consume_pressed()
-    assert session.scenes.current.name == "fall"
+    assert session.scenes.current.name == "hub"

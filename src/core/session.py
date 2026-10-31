@@ -1,21 +1,31 @@
 import asyncio
+import random
 import time
 from typing import Any
 
+from src.campaign.scene import SEED_LIMIT, HubScene
+from src.campaign.state import CampaignState
+from src.core.configs import ConfigLoader
 from src.core.input import InputState
 from src.core.loop import PHYSICS_STEP, FixedStepLoop
 from src.core.scenes import SceneManager
 from src.core.stubs import MenuScene, StrikeScene
 from src.fall.scene import FallScene
+from src.strike.config import StrikeConfig
 
 
 class GameSession:
 
-    def __init__(self) -> None:
+    def __init__(self, seed: int | None = None) -> None:
         self.input = InputState()
         self.scenes = SceneManager()
+        configs = ConfigLoader()
+        master = random.Random(seed)
+        hub_rng = random.Random(master.randrange(SEED_LIMIT))
+        state = CampaignState.new(StrikeConfig.from_dict(configs.load("sectors.json")))
         self.scenes.register(MenuScene())
-        self.scenes.register(FallScene())
+        self.scenes.register(HubScene(configs=configs, state=state, rng=hub_rng))
+        self.scenes.register(FallScene(configs))
         self.scenes.register(StrikeScene())
         self.scenes.switch("menu")
         self.loop = FixedStepLoop(self._tick)
