@@ -28,5 +28,13 @@ STRIKE_CAPTIONS = MappingProxyType(
         "intercept_chance": "Шанс перехоплення",
         "intercepted": "Снаряд перехоплено ППО",
         "not_intercepted": "Снаряд прорвався до цілі",
+        "direct_damage": "Прямий удар",
+        "splash_pool": "Осколки",
+        "hits": "Ураження",
+        "destroyed": "Знищено",
+        "destruction": "Руйнування",
+        "source_direct": "прямий",
+        "source_splash": "осколки",
+        "source_explosion": "вибух",
     }
 )

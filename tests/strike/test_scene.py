@@ -257,7 +257,12 @@ def test_snapshot_is_complete_and_serializable_in_every_phase():
         assert snap["captions"]
         assert all(isinstance(text, str) and text for text in snap["captions"].values())
         assert snap["hint"] == texts.HINTS[snap["phase"]]
-        assert snap["projectile"] == {"tier": 2, "power": 300.0}
+        assert snap["projectile"] == {
+            "tier": 2,
+            "power": 300.0,
+            "direct_damage": 300.0,
+            "splash_pool": 150.0,
+        }
         assert snap["run_result"] == RUN_RESULT
         if scene.phase != "report":
             press(manager, Action.CONFIRM)
@@ -353,12 +358,11 @@ def test_all_sectors_destroyed_enters_report_without_hit():
     snap = scene.snapshot()
     assert snap["phase"] == "report"
     assert snap["cursor_id"] is None
-    assert snap["report"] == {
-        "target_id": None,
-        "impact_id": None,
-        "chance": None,
-        "intercepted": None,
-    }
+    report = snap["report"]
+    assert (report["target_id"], report["impact_id"]) == (None, None)
+    assert (report["chance"], report["intercepted"]) == (None, None)
+    assert (report["hits"], report["destroyed"], report["traits"]) == ([], [], [])
+    assert report["destruction_before"] == report["destruction_after"] == 100.0
     assert scene.state.stats.strikes == 0
     assert scene.state.stats.max_depth == 0.0
     assert scene.state.stats.total_stars == 0
@@ -519,3 +523,87 @@ def test_session_interception_rng_is_separate_from_hub_rng():
     strike = session.scenes.switch("strike", run_result=dict(RUN_RESULT))
     assert strike.rng is not hub.rng
     assert strike.rng.getstate() != hub.rng.getstate()
+
+
+def finish_strike(manager, scene, steps=0, sweep_x=0.0):
+    for _ in range(steps):
+        press(manager, Action.RIGHT)
+    press(manager, Action.CONFIRM)
+    sweep(scene, sweep_x)
+    press(manager, Action.CONFIRM)
+    press(manager, Action.CONFIRM)
+    return scene.snapshot()["report"]
+
+
+def test_projectile_exposes_direct_damage_and_splash_pool():
+    _, scene = build(run_result=dict(RUN_RESULT, power=600.0))
+    damage = scene.config.damage
+    projectile = scene.snapshot()["projectile"]
+    assert projectile["direct_damage"] == 600.0 * damage.damage_per_power
+    assert projectile["splash_pool"] == projectile["direct_damage"] * damage.splash_ratio
+
+
+def test_report_is_the_structured_strike_report():
+    manager, scene = build(rng=FixedRng(0.999))
+    report = finish_strike(manager, scene, steps=2)
+    assert set(report) == {
+        "target_id",
+        "impact_id",
+        "chance",
+        "intercepted",
+        "direct_damage",
+        "hits",
+        "destroyed",
+        "traits",
+        "destruction_before",
+        "destruction_after",
+    }
+    assert report["intercepted"] is False
+    assert report["direct_damage"] == 300.0 * scene.config.damage.damage_per_power
+    json.dumps(report)
+
+
+def test_confirm_in_report_returns_to_hub_with_updated_values():
+    manager, scene = build(rng=FixedRng(0.999), window_cells=2.0)
+    report = finish_strike(manager, scene, steps=2)
+    tactical_map = scene.state.tactical_map
+    impact = tactical_map.sector(report["impact_id"])
+    assert impact.hp == impact.max_hp - report["direct_damage"] or impact.destroyed
+    assert report["hits"][0]["id"] == report["impact_id"]
+    assert scene.state.destruction == report["destruction_after"]
+    press(manager, Action.CONFIRM)
+    assert manager.current.name == "hub"
+    hub_campaign = scene.state.to_dict()
+    assert hub_campaign["destruction"] == report["destruction_after"]
+    hp_by_id = {sector["id"]: sector["hp"] for sector in hub_campaign["sectors"]}
+    assert hp_by_id[report["impact_id"]] == report["hits"][0]["hp_after"]
+
+
+def test_intercepted_strike_leaves_campaign_unchanged():
+    manager, scene = build(rng=FixedRng(0.0))
+    before = scene.state.to_dict()
+    report = finish_strike(manager, scene, steps=2)
+    after = scene.state.to_dict()
+    assert report["intercepted"] is True
+    assert report["hits"] == [] and report["destroyed"] == []
+    assert after["sectors"] == before["sectors"]
+    assert after["destruction"] == before["destruction"]
+    assert after["stats"]["strikes"] == 1
+
+
+def test_destroying_strike_marks_cell_and_cursor_skips_it():
+    manager, scene = build(
+        rng=FixedRng(0.999), run_result=dict(RUN_RESULT, power=100000.0), window_cells=0.001
+    )
+    report = finish_strike(manager, scene, steps=0, sweep_x=0.0)
+    assert report["destroyed"][0] == report["impact_id"]
+    assert scene.state.destruction == report["destruction_after"] > 0.0
+    press(manager, Action.CONFIRM)
+    manager.switch("strike", run_result=dict(RUN_RESULT))
+    snap = scene.snapshot()
+    destroyed = set(report["destroyed"])
+    assert snap["cursor_id"] not in destroyed
+    assert not destroyed & set(snap["forecast"])
+    assert all(
+        sector["destroyed"] for sector in snap["campaign"]["sectors"] if sector["id"] in destroyed
+    )

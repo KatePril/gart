@@ -7,10 +7,11 @@ from src.core.configs import ConfigLoader
 from src.core.input import Action
 from src.core.scenes import Scene
 from src.fall.run_result import RunResult
-from src.strike import interception, texts
+from src.strike import interception, resolution, texts
 from src.strike.aiming import Slider, aim_window, impact_cell
 from src.strike.config import StrikeConfig
 from src.strike.map import Sector
+from src.strike.resolution import StrikeReport
 
 RUN_RESULT_KEYS = ("tier", "xp", "stars", "depth", "power", "lives_left", "mode")
 
@@ -58,9 +59,7 @@ class StrikeScene(Scene):
         self.phase = Phase.SELECT
         self.cursor_id: str | None = None
         self.target_id: str | None = None
-        self.impact_id: str | None = None
-        self.chance: float | None = None
-        self.intercepted: bool | None = None
+        self.report: StrikeReport | None = None
         self.slider_x = Slider()
         self.slider_y = Slider()
 
@@ -75,6 +74,7 @@ class StrikeScene(Scene):
         if selectable:
             self.cursor_id = selectable[0].id
         else:
+            self.report = resolution.no_strike_report(self.state.tactical_map, self.config)
             self.phase = Phase.REPORT
 
     def handle_input(self, pressed: set[Action], axis: int) -> None:
@@ -115,9 +115,15 @@ class StrikeScene(Scene):
         cx, cy = impact_cell(
             target, self.slider_x.p, self.slider_y.p, self.config.grid, self.config.aiming
         )
-        self.impact_id = self.state.tactical_map.at(cx, cy).id
-        self.chance = self._chance_for(target)
-        self.intercepted = interception.roll(self.rng, self.chance)
+        self.report = resolution.resolve_strike(
+            self.state.tactical_map,
+            self.target_id,
+            self.state.tactical_map.at(cx, cy).id,
+            self.run_result,
+            self.config,
+            self.rng,
+        )
+        self.state.update_destruction(self.report.destruction_after)
         self.state.record_strike(self.run_result.depth, self.run_result.stars)
         self.phase = Phase.REPORT
 
@@ -131,12 +137,14 @@ class StrikeScene(Scene):
             return {}
         return {sector.id: self._chance_for(sector) for sector in self._selectable()}
 
-    def _report(self) -> dict[str, Any]:
+    def _projectile(self) -> dict[str, Any]:
+        if self.run_result is None:
+            return {"tier": 0, "power": 0.0, "direct_damage": 0.0, "splash_pool": 0.0}
         return {
-            "target_id": self.target_id,
-            "impact_id": self.impact_id,
-            "chance": self.chance,
-            "intercepted": self.intercepted,
+            "tier": self.run_result.tier,
+            "power": self.run_result.power,
+            "direct_damage": resolution.direct_damage(self.run_result, self.config),
+            "splash_pool": resolution.splash_pool(self.run_result, self.config),
         }
 
     def update(self, dt: float) -> None:
@@ -168,10 +176,7 @@ class StrikeScene(Scene):
         return {
             "phase": self.phase.value,
             "run_result": self.run_result.to_dict() if self.run_result else None,
-            "projectile": {
-                "tier": self.run_result.tier if self.run_result else 0,
-                "power": self.run_result.power if self.run_result else 0.0,
-            },
+            "projectile": self._projectile(),
             "campaign": self.state.to_dict(),
             "grid": {"cols": self.state.tactical_map.cols, "rows": self.state.tactical_map.rows},
             "labels": {name: kind.label for name, kind in self.config.types.items()},
@@ -185,7 +190,7 @@ class StrikeScene(Scene):
                 "active": self._active_axis(),
             },
             "forecast": self._forecast(),
-            "report": self._report() if in_report else None,
+            "report": self.report.to_dict() if in_report and self.report else None,
             "captions": dict(texts.STRIKE_CAPTIONS),
             "hint": texts.HINTS[self.phase.value],
         }

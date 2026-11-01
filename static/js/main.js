@@ -121,12 +121,32 @@ function sliderBar(p, width = 40) {
   return `[${'-'.repeat(at)}|${'-'.repeat(width - 1 - at)}]`;
 }
 
+function drawReport(report, c, name, shown, x) {
+  text(`${c.hits}:`, x, 100, 18, '#e8b04a');
+  report.hits.forEach((hit, i) => {
+    const source = c[`source_${hit.source}`] ?? hit.source;
+    const line = `${hit.id} ${name(hit.id)}: -${shown(hit.damage)} ${c.hp} ${shown(hit.hp_after)} (${source})`;
+    text(line, x, 124 + i * 22, 16);
+  });
+  const below = 124 + report.hits.length * 22 + 12;
+  text(`${c.destroyed}: ${report.destroyed.join(', ') || '-'}`, x, below, 16, '#e0524a');
+  const after = `${shown(report.destruction_before)}% -> ${shown(report.destruction_after)}%`;
+  text(`${c.destruction}: ${after}`, x, below + 24, 18, '#2f9e6f');
+}
+
 function drawStrike(s) {
   const c = s.captions;
   const shown = (value) => (typeof value === 'number' ? Number(value.toFixed(1)) : value);
   const byId = Object.fromEntries(s.campaign.sectors.map((sector) => [sector.id, sector]));
   const name = (id) => (id && byId[id] ? s.labels[byId[id].type] ?? byId[id].type : '-');
   text(`${c.tier}: ${s.projectile.tier}   ${c.power}: ${shown(s.projectile.power)}`, 24, 40, 28, '#e8b04a');
+  text(
+    `${c.direct_damage}: ${shown(s.projectile.direct_damage)}   ${c.splash_pool}: ${shown(s.projectile.splash_pool)}`,
+    24,
+    66,
+    16,
+    '#e8b04a',
+  );
 
   const cellW = 140;
   const cellH = 56;
@@ -160,6 +180,7 @@ function drawStrike(s) {
       const result = s.report.intercepted ? c.intercepted : c.not_intercepted;
       text(`${c.intercept_chance}: ${percent}%   ${result}`, 24, infoY + 96, 22, '#e8b04a');
     }
+    drawReport(s.report, c, name, shown, 24 + s.grid.cols * 140 + 40);
   }
   text(s.hint, 24, HEIGHT - 30, 22);
 }
