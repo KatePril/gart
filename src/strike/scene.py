@@ -1,3 +1,4 @@
+import random
 from enum import StrEnum
 from typing import Any
 
@@ -6,7 +7,7 @@ from src.core.configs import ConfigLoader
 from src.core.input import Action
 from src.core.scenes import Scene
 from src.fall.run_result import RunResult
-from src.strike import texts
+from src.strike import interception, texts
 from src.strike.aiming import Slider, aim_window, impact_cell
 from src.strike.config import StrikeConfig
 from src.strike.map import Sector
@@ -43,8 +44,10 @@ class StrikeScene(Scene):
         self,
         configs: ConfigLoader | None = None,
         state: CampaignState | None = None,
+        rng: random.Random | None = None,
     ) -> None:
         super().__init__()
+        self.rng = rng or random.Random()
         self.configs = configs or ConfigLoader()
         self.config = StrikeConfig.from_dict(self.configs.load("sectors.json"))
         self.state = state or CampaignState.new(self.config)
@@ -56,6 +59,8 @@ class StrikeScene(Scene):
         self.cursor_id: str | None = None
         self.target_id: str | None = None
         self.impact_id: str | None = None
+        self.chance: float | None = None
+        self.intercepted: bool | None = None
         self.slider_x = Slider()
         self.slider_y = Slider()
 
@@ -111,8 +116,28 @@ class StrikeScene(Scene):
             target, self.slider_x.p, self.slider_y.p, self.config.grid, self.config.aiming
         )
         self.impact_id = self.state.tactical_map.at(cx, cy).id
+        self.chance = self._chance_for(target)
+        self.intercepted = interception.roll(self.rng, self.chance)
         self.state.record_strike(self.run_result.depth, self.run_result.stars)
         self.phase = Phase.REPORT
+
+    def _chance_for(self, sector: Sector) -> float:
+        return interception.chance(
+            self.state.tactical_map, self.config, sector, self.run_result.tier
+        )
+
+    def _forecast(self) -> dict[str, float]:
+        if self.run_result is None:
+            return {}
+        return {sector.id: self._chance_for(sector) for sector in self._selectable()}
+
+    def _report(self) -> dict[str, Any]:
+        return {
+            "target_id": self.target_id,
+            "impact_id": self.impact_id,
+            "chance": self.chance,
+            "intercepted": self.intercepted,
+        }
 
     def update(self, dt: float) -> None:
         sweep_time = self.config.aiming.sweep_time
@@ -159,9 +184,8 @@ class StrikeScene(Scene):
                 "window_y": y_window,
                 "active": self._active_axis(),
             },
-            "report": (
-                {"target_id": self.target_id, "impact_id": self.impact_id} if in_report else None
-            ),
+            "forecast": self._forecast(),
+            "report": self._report() if in_report else None,
             "captions": dict(texts.STRIKE_CAPTIONS),
             "hint": texts.HINTS[self.phase.value],
         }

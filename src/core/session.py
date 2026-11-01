@@ -58,6 +58,7 @@ class GameSession:
         configs = ConfigLoader()
         master = random.Random(seed)
         hub_rng = random.Random(master.randrange(SEED_LIMIT))
+        interception_rng = random.Random(master.randrange(SEED_LIMIT))
         state = CampaignState.new(StrikeConfig.from_dict(configs.load("sectors.json")))
         self.scenes.register(MenuScene())
         self.scenes.register(HubScene(configs=configs, state=state, rng=hub_rng))
@@ -65,7 +66,7 @@ class GameSession:
             self.scenes.register(FallScene(configs))
         else:
             self.scenes.register(DevFallScene(dev_run_result))
-        self.scenes.register(StrikeScene(configs=configs, state=state))
+        self.scenes.register(StrikeScene(configs=configs, state=state, rng=interception_rng))
         self.scenes.switch("menu")
         self.loop = FixedStepLoop(self._tick)
 

@@ -1,4 +1,5 @@
 import json
+import random
 from dataclasses import replace
 
 import pytest
@@ -7,7 +8,7 @@ from src.campaign.state import CampaignState
 from src.core.input import Action
 from src.core.scenes import Scene, SceneManager
 from src.core.session import GameSession
-from src.strike import texts
+from src.strike import interception, texts
 from src.strike.scene import RUN_RESULT_KEYS, RunResultError, StrikeScene
 from tests.fall.test_run_flow import STEP, fly_to_gate, start_fall
 
@@ -26,8 +27,8 @@ class HubProbe(Scene):
     name = "hub"
 
 
-def build(destroyed=(), run_result=None, state=None, window_cells=None):
-    scene = StrikeScene(state=state)
+def build(destroyed=(), run_result=None, state=None, window_cells=None, rng=None):
+    scene = StrikeScene(state=state, rng=rng)
     if window_cells is not None:
         aiming = replace(scene.config.aiming, window_cells=window_cells)
         scene.config = replace(scene.config, aiming=aiming)
@@ -190,7 +191,8 @@ def test_confirm_in_aim_y_reports_in_same_tick():
     press(manager, Action.CONFIRM)
     snap = scene.snapshot()
     assert snap["phase"] == "report"
-    assert snap["report"] == {"target_id": "x1y0", "impact_id": "x0y0"}
+    assert snap["report"]["target_id"] == "x1y0"
+    assert snap["report"]["impact_id"] == "x0y0"
     assert snap["slider"]["active"] is None
 
 
@@ -351,7 +353,12 @@ def test_all_sectors_destroyed_enters_report_without_hit():
     snap = scene.snapshot()
     assert snap["phase"] == "report"
     assert snap["cursor_id"] is None
-    assert snap["report"] == {"target_id": None, "impact_id": None}
+    assert snap["report"] == {
+        "target_id": None,
+        "impact_id": None,
+        "chance": None,
+        "intercepted": None,
+    }
     assert scene.state.stats.strikes == 0
     assert scene.state.stats.max_depth == 0.0
     assert scene.state.stats.total_stars == 0
@@ -390,3 +397,125 @@ def test_injected_state_is_used():
     assert isinstance(state, CampaignState)
     _, scene = build(state=state)
     assert scene.state is state
+
+
+def forecast_of(scene):
+    tier = scene.run_result.tier
+    tactical_map = scene.state.tactical_map
+    return {
+        sector.id: interception.chance(tactical_map, scene.config, sector, tier)
+        for sector in tactical_map.sectors
+        if not sector.destroyed
+    }
+
+
+def test_forecast_has_one_exact_entry_per_non_destroyed_sector():
+    _, scene = build(destroyed=("x1y0", "x3y2"))
+    forecast = scene.snapshot()["forecast"]
+    assert set(forecast) == set(all_ids()) - {"x1y0", "x3y2"}
+    assert forecast == forecast_of(scene)
+    json.dumps(forecast)
+
+
+def test_forecast_follows_projectile_tier():
+    low, scene_low = build(run_result=dict(RUN_RESULT, tier=0))
+    high, scene_high = build(run_result=dict(RUN_RESULT, tier=4))
+    assert scene_low.snapshot()["forecast"]["x2y0"] > scene_high.snapshot()["forecast"]["x2y0"]
+
+
+def test_forecast_is_empty_before_entry():
+    assert StrikeScene().snapshot()["forecast"] == {}
+
+
+def test_forecast_equals_report_chance_for_target():
+    manager, scene = build()
+    press(manager, Action.RIGHT)
+    press(manager, Action.RIGHT)
+    press(manager, Action.CONFIRM)
+    assert scene.target_id == "x2y0"
+    forecast = scene.snapshot()["forecast"]["x2y0"]
+    press(manager, Action.CONFIRM)
+    press(manager, Action.CONFIRM)
+    assert scene.snapshot()["report"]["chance"] == forecast
+
+
+def play_strike(scene, manager, steps=2):
+    for _ in range(steps):
+        press(manager, Action.RIGHT)
+    for _ in range(3):
+        press(manager, Action.CONFIRM)
+    return scene.snapshot()["report"]
+
+
+class FixedRng:
+    def __init__(self, value):
+        self.value = value
+
+    def random(self):
+        return self.value
+
+
+def test_roll_below_chance_is_intercepted():
+    manager, scene = build(rng=FixedRng(0.0))
+    report = play_strike(scene, manager)
+    assert report["chance"] > 0.0
+    assert report["intercepted"] is True
+
+
+def test_roll_above_chance_is_not_intercepted():
+    manager, scene = build(rng=FixedRng(0.999))
+    report = play_strike(scene, manager)
+    assert report["intercepted"] is False
+
+
+def test_roll_equal_to_chance_is_not_intercepted_in_scene():
+    manager, scene = build()
+    chance = scene.snapshot()["forecast"]["x2y0"]
+    scene.rng = FixedRng(chance)
+    report = play_strike(scene, manager)
+    assert report["chance"] == chance
+    assert report["intercepted"] is False
+
+
+def run_sequence(seed, rounds=12):
+    manager, scene = build(rng=random.Random(seed))
+    outcomes = []
+    for _ in range(rounds):
+        manager.switch("strike", run_result=dict(RUN_RESULT))
+        outcomes.append(play_strike(scene, manager)["intercepted"])
+    return outcomes
+
+
+def test_same_seed_gives_same_interception_outcomes():
+    assert run_sequence(1234) == run_sequence(1234)
+
+
+def test_outcomes_are_booleans_drawn_from_the_injected_rng():
+    outcomes = run_sequence(99)
+    assert all(isinstance(value, bool) for value in outcomes)
+
+
+def test_intercepted_strike_still_updates_stats():
+    manager, scene = build(rng=FixedRng(0.0))
+    report = play_strike(scene, manager)
+    assert report["intercepted"] is True
+    stats = scene.state.stats
+    assert (stats.strikes, stats.max_depth, stats.total_stars) == (1, 900.0, 3)
+
+
+def test_session_injects_interception_rng_derived_from_seed():
+    def strike_rng(seed):
+        session = GameSession(seed=seed)
+        return session.scenes.switch("strike", run_result=dict(RUN_RESULT)).rng
+
+    first, second = strike_rng(5), strike_rng(5)
+    assert isinstance(first, random.Random)
+    assert first.getstate() == second.getstate()
+
+
+def test_session_interception_rng_is_separate_from_hub_rng():
+    session = GameSession(seed=5)
+    hub = session.scenes.switch("hub")
+    strike = session.scenes.switch("strike", run_result=dict(RUN_RESULT))
+    assert strike.rng is not hub.rng
+    assert strike.rng.getstate() != hub.rng.getstate()

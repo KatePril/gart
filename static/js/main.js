@@ -140,6 +140,10 @@ function drawStrike(s) {
     const edge = isCursor ? ['>', '<'] : isTarget ? ['[', ']'] : ['', ''];
     text(`${edge[0]}${s.labels[sector.type] ?? sector.type}${edge[1]}`, cx, cy, 14, color);
     text(mark, cx, cy + 20, 14, color);
+    if (!sector.destroyed && s.forecast[sector.id] !== undefined) {
+      const percent = Math.round(s.forecast[sector.id] * 100);
+      text(`${c.forecast}: ${percent}%`, cx, cy + 36, 14, color);
+    }
   });
 
   const infoY = 90 + s.grid.rows * cellH + 30;
@@ -151,6 +155,11 @@ function drawStrike(s) {
   }
   if (s.report) {
     text(`${c.impact}: ${name(s.report.impact_id)}`, 24, infoY + 64, 22, '#e0524a');
+    if (s.report.chance !== null) {
+      const percent = Math.round(s.report.chance * 100);
+      const result = s.report.intercepted ? c.intercepted : c.not_intercepted;
+      text(`${c.intercept_chance}: ${percent}%   ${result}`, 24, infoY + 96, 22, '#e8b04a');
+    }
   }
   text(s.hint, 24, HEIGHT - 30, 22);
 }

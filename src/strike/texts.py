@@ -24,5 +24,9 @@ STRIKE_CAPTIONS = MappingProxyType(
         "slider_y": "Приціл Y",
         "impact": "Влучання",
         "hp": "ОМ",
+        "forecast": "Перех.",
+        "intercept_chance": "Шанс перехоплення",
+        "intercepted": "Снаряд перехоплено ППО",
+        "not_intercepted": "Снаряд прорвався до цілі",
     }
 )
