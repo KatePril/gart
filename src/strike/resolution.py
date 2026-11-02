@@ -7,10 +7,10 @@ from src.fall.run_result import RunResult
 from src.strike import interception
 from src.strike.config import StrikeConfig
 from src.strike.map import Sector, TacticalMap, destruction_percent
+from src.strike.traits import TraitContext, fire_trait
 
 SOURCE_DIRECT = "direct"
 SOURCE_SPLASH = "splash"
-SOURCE_EXPLOSION = "explosion"
 
 
 @dataclass
@@ -60,23 +60,29 @@ class _Resolution:
         self.config = config
         self.report = report
         self.queue: deque[Sector] = deque()
+        before = frozenset(sector.id for sector in tactical_map.sectors if sector.destroyed)
+        self.context = TraitContext(tactical_map, config, self.damage, destroyed_before=before)
 
-    def damage(self, sector: Sector, amount: float, source: str, armored: bool) -> None:
+    def damage(self, sector: Sector, amount: float, source: str, armored: bool) -> bool:
         if sector.destroyed:
-            return
+            return False
         if armored:
             amount *= 1.0 - self.config.types[sector.type].armor
         if amount <= 0:
-            return
+            return False
         sector.hp = min(sector.max_hp, max(0.0, sector.hp - amount))
         if sector.hp <= 0:
             sector.hp = 0.0
             sector.destroyed = True
             self.report.destroyed.append(sector.id)
-            self.queue.append(sector)
         self.report.hits.append(
             {"id": sector.id, "damage": amount, "hp_after": sector.hp, "source": source}
         )
+        return sector.destroyed
+
+    def hit(self, sector: Sector, amount: float, source: str, armored: bool) -> None:
+        if self.damage(sector, amount, source, armored):
+            self.queue.append(sector)
 
     def splash(self, impact: Sector, pool: float) -> None:
         neighbors = self.tactical_map.neighbors(impact)
@@ -84,14 +90,14 @@ class _Resolution:
             return
         share = pool / len(neighbors)
         for neighbor in neighbors:
-            self.damage(neighbor, share, SOURCE_SPLASH, armored=True)
+            self.hit(neighbor, share, SOURCE_SPLASH, armored=True)
 
     def drain(self) -> None:
         while self.queue:
-            self._fire_trait(self.queue.popleft())
-
-    def _fire_trait(self, sector: Sector) -> None:
-        return None
+            outcome = fire_trait(self.context, self.queue.popleft())
+            if outcome is not None:
+                self.report.traits.append(outcome.event)
+                self.queue.extend(outcome.destroyed)
 
 
 def resolve_strike(
@@ -112,7 +118,7 @@ def resolve_strike(
         return report
     report.direct_damage = direct_damage(run_result, config)
     resolution = _Resolution(tactical_map, config, report)
-    resolution.damage(impact, report.direct_damage, SOURCE_DIRECT, armored=False)
+    resolution.hit(impact, report.direct_damage, SOURCE_DIRECT, armored=False)
     resolution.splash(impact, splash_pool(run_result, config))
     resolution.drain()
     report.destruction_after = destruction_percent(tactical_map, config.types)
