@@ -557,6 +557,7 @@ def test_report_is_the_structured_strike_report():
         "traits",
         "destruction_before",
         "destruction_after",
+        "lines",
     }
     assert report["intercepted"] is False
     assert report["direct_damage"] == 300.0 * scene.config.damage.damage_per_power
@@ -607,3 +608,30 @@ def test_destroying_strike_marks_cell_and_cursor_skips_it():
     assert all(
         sector["destroyed"] for sector in snap["campaign"]["sectors"] if sector["id"] in destroyed
     )
+
+
+def test_report_snapshot_has_fields_and_ukrainian_lines():
+    manager, scene = build(
+        rng=FixedRng(0.999), run_result=dict(RUN_RESULT, power=100000.0), window_cells=0.001
+    )
+    report = finish_strike(manager, scene, steps=0)
+    assert {"impact_id", "destroyed", "destruction_after", "lines"} <= set(report)
+    assert report["lines"]
+    assert scene.config.types[scene.state.tactical_map.sector(report["impact_id"]).type].label in (
+        report["lines"][1]
+    )
+    json.dumps(report)
+
+
+def test_report_lines_state_interception_when_intercepted():
+    manager, scene = build(rng=FixedRng(0.0))
+    report = finish_strike(manager, scene, steps=2)
+    percent = round(report["chance"] * 100)
+    assert texts.REPORT_INTERCEPTED.format(chance=percent) in report["lines"]
+    press(manager, Action.CONFIRM)
+    assert manager.current.name == "hub"
+
+
+def test_report_lines_absent_outside_report_phase():
+    _, scene = build()
+    assert scene.snapshot()["report"] is None

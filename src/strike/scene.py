@@ -11,6 +11,7 @@ from src.strike import interception, resolution, texts
 from src.strike.aiming import Slider, aim_window, impact_cell
 from src.strike.config import StrikeConfig
 from src.strike.map import Sector
+from src.strike.report import report_lines
 from src.strike.resolution import StrikeReport
 
 RUN_RESULT_KEYS = ("tier", "xp", "stars", "depth", "power", "lives_left", "mode")
@@ -170,16 +171,23 @@ class StrikeScene(Scene):
             return "y"
         return None
 
+    def _report_snapshot(self, labels: dict[str, str]) -> dict[str, Any] | None:
+        if self.phase is not Phase.REPORT or self.report is None:
+            return None
+        data = self.report.to_dict()
+        data["lines"] = report_lines(data, self.state.tactical_map, labels)
+        return data
+
     def snapshot(self) -> dict[str, Any]:
         x_window, y_window = self._windows()
-        in_report = self.phase is Phase.REPORT
+        labels = {name: kind.label for name, kind in self.config.types.items()}
         return {
             "phase": self.phase.value,
             "run_result": self.run_result.to_dict() if self.run_result else None,
             "projectile": self._projectile(),
             "campaign": self.state.to_dict(),
             "grid": {"cols": self.state.tactical_map.cols, "rows": self.state.tactical_map.rows},
-            "labels": {name: kind.label for name, kind in self.config.types.items()},
+            "labels": labels,
             "cursor_id": self.cursor_id if self.phase is Phase.SELECT else None,
             "target_id": self.target_id,
             "slider": {
@@ -190,7 +198,7 @@ class StrikeScene(Scene):
                 "active": self._active_axis(),
             },
             "forecast": self._forecast(),
-            "report": self.report.to_dict() if in_report and self.report else None,
+            "report": self._report_snapshot(labels),
             "captions": dict(texts.STRIKE_CAPTIONS),
             "hint": texts.HINTS[self.phase.value],
         }

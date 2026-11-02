@@ -38,3 +38,23 @@ STRIKE_CAPTIONS = MappingProxyType(
         "source_explosion": "вибух",
     }
 )
+
+REPORT_TARGET = "Ціль: {target}"
+REPORT_IMPACT = "Влучання: {impact}"
+REPORT_INTERCEPTED = "Снаряд перехоплено ППО (шанс перехоплення {chance}%)"
+REPORT_NOT_INTERCEPTED = "Снаряд прорвався до цілі (шанс перехоплення {chance}%)"
+REPORT_DAMAGE = "Завдано шкоди: {damage}"
+REPORT_NO_DESTROYED = "Знищених секторів немає"
+REPORT_DESTROYED = "Знищено: {sector}. {effect}"
+REPORT_DESTRUCTION = "Руйнування: {before}% -> {after}%"
+REPORT_NO_TARGETS = "Усі сектори вже знищено, удару не було"
+
+TRAIT_EFFECTS = MappingProxyType(
+    {
+        "explosion": "Вибух завдав {damage} шкоди сусіднім секторам",
+        "power_lost": "Втрачено живлення, ППО без живлення: {unpowered}",
+        "air_cover_lost": "Прикриття від ППО втрачено",
+        "command_lost": "Керування втрачено",
+        "destroyed": "Без додаткових наслідків",
+    }
+)

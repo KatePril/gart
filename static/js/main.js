@@ -134,6 +134,28 @@ function drawReport(report, c, name, shown, x) {
   text(`${c.destruction}: ${after}`, x, below + 24, 18, '#2f9e6f');
 }
 
+function wrapLine(line, maxWidth) {
+  const rows = [];
+  let current = '';
+  line.split(' ').forEach((word) => {
+    const next = current ? `${current} ${word}` : word;
+    if (current && ctx.measureText(next).width > maxWidth) {
+      rows.push(current);
+      current = word;
+    } else {
+      current = next;
+    }
+  });
+  if (current) rows.push(current);
+  return rows;
+}
+
+function drawReportLines(lines, x, y) {
+  ctx.font = '16px monospace';
+  const rows = lines.flatMap((line) => wrapLine(line, WIDTH - x - 24));
+  rows.forEach((row, i) => text(row, x, y + i * 20, 16));
+}
+
 function drawStrike(s) {
   const c = s.captions;
   const shown = (value) => (typeof value === 'number' ? Number(value.toFixed(1)) : value);
@@ -181,6 +203,7 @@ function drawStrike(s) {
       text(`${c.intercept_chance}: ${percent}%   ${result}`, 24, infoY + 96, 22, '#e8b04a');
     }
     drawReport(s.report, c, name, shown, 24 + s.grid.cols * 140 + 40);
+    drawReportLines(s.report.lines, 24, infoY + 130);
   }
   text(s.hint, 24, HEIGHT - 30, 22);
 }
