@@ -15,7 +15,15 @@ uvicorn src.main:app --reload
 
 Open http://127.0.0.1:8000
 
-Controls: A/D or arrows to steer, Space to start / confirm, Tab for telemetry.
+Controls:
+
+- Menu: Space opens the hub.
+- Hub: Space launches a fall (or returns to the menu when the campaign is complete).
+- Fall: A/D or arrows steer, Tab toggles the telemetry panel.
+- Strike, target selection: A/left and D/right step the cursor over non-destroyed sectors (wraps around), Space confirms the target.
+- Strike, aiming: Space freezes the horizontal slider, then the vertical slider.
+- Strike report: Space returns to the hub.
+- Esc, E and Tab are ignored in the hub and strike scenes.
 
 ## Tests and lint
 
@@ -29,6 +37,8 @@ ruff check .
 
 - `src/core/` — fixed-step loop, input, scene manager, config loader, game session
 - `src/fall/` — physics, camera, shaft, obstacles, stars, XP and tiers, lives, launch gates
-- `data/` — `physics.json`, `tiers.json`, `obstacles.json`, `gates.json`, `sections/`
+- `src/strike/` — tactical map, interception, aiming sliders, strike resolution, sector traits, report lines, strike scene
+- `src/campaign/` — campaign state (`CampaignState`, `to_dict` / `from_dict`), hub scene
+- `data/` — `physics.json`, `tiers.json`, `obstacles.json`, `gates.json`, `sectors.json`, `sections/`
 - `static/` — canvas client (rendering and key capture only)
-- `tests/core/`, `tests/fall/`
+- `tests/core/`, `tests/fall/`, `tests/strike/`, `tests/campaign/`
