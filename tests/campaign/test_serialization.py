@@ -296,3 +296,42 @@ def test_only_domain_error_is_raised(payload):
 
 def test_error_is_value_error():
     assert issubclass(CampaignStateError, ValueError)
+
+
+def raises_naming_with_config(payload: dict, key: str, config: StrikeConfig) -> None:
+    with pytest.raises(CampaignStateError) as caught:
+        CampaignState.from_dict(payload, config)
+    assert re.search(rf"(^|[.\s]){re.escape(key)}(?=[:,])", str(caught.value))
+
+
+def test_max_lives_below_one(payload):
+    payload["max_lives"] = 0
+    raises_naming(payload, "max_lives")
+
+
+def test_tier_max_negative(payload):
+    payload["tier_max"] = -1
+    raises_naming(payload, "tier_max")
+
+
+def test_unknown_sector_type_with_config(payload, config):
+    payload["sectors"][6]["type"] = "no_such_type"
+    raises_naming_with_config(payload, "sectors[6].type", config)
+
+
+def test_destruction_too_high_for_fresh_state(config):
+    data = CampaignState.new(config).to_dict()
+    data["destruction"] = 99
+    raises_naming_with_config(data, "destruction", config)
+
+
+def test_destruction_zero_with_destroyed_sector(config):
+    data = CampaignState.new(config).to_dict()
+    data["sectors"][0]["hp"] = 0
+    data["sectors"][0]["destroyed"] = True
+    data["destruction"] = 0
+    raises_naming_with_config(data, "destruction", config)
+
+
+def test_played_state_round_trips_with_config(played, config):
+    assert CampaignState.from_dict(played.to_dict(), config) == played

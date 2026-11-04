@@ -2,7 +2,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from src.strike.config import StrikeConfig
-from src.strike.map import Sector, TacticalMap
+from src.strike.map import Sector, TacticalMap, destruction_percent
 
 MAX_DESTRUCTION = 100.0
 
@@ -136,19 +136,30 @@ class CampaignState:
         )
 
     @classmethod
-    def from_dict(cls, data: Any) -> "CampaignState":
+    def from_dict(cls, data: Any, config: StrikeConfig | None = None) -> "CampaignState":
         destruction = _number(data, "destruction", "")
         raw_sectors = _typed(data, "sectors", "", list)
         tier_max = _typed(data, "tier_max", "", int)
         max_lives = _typed(data, "max_lives", "", int)
         mod_unlocked = _typed(data, "mod_unlocked", "", bool)
         stats = CampaignStats.from_dict(_field(data, "stats", ""))
+        if max_lives < 1:
+            raise CampaignStateError("max_lives: must be at least 1")
+        if tier_max < 0:
+            raise CampaignStateError("tier_max: must not be negative")
         if not 0 <= destruction <= MAX_DESTRUCTION:
             raise CampaignStateError("destruction: must be within 0..100")
         sectors = [_sector_from_dict(item, index) for index, item in enumerate(raw_sectors)]
         _check_unique(sectors)
+        tactical_map = _map_from_sectors(sectors)
+        if config is not None:
+            for index, sector in enumerate(sectors):
+                if sector.type not in config.types:
+                    raise CampaignStateError(f"sectors[{index}].type: unknown type")
+            if abs(destruction - destruction_percent(tactical_map, config.types)) > 1e-6:
+                raise CampaignStateError("destruction: inconsistent with sectors")
         return cls(
-            tactical_map=_map_from_sectors(sectors),
+            tactical_map=tactical_map,
             destruction=float(destruction),
             tier_max=tier_max,
             max_lives=max_lives,
