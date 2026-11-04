@@ -323,6 +323,46 @@ def test_failed_entry_keeps_previous_state():
     assert scene.phase == "aim_x"
 
 
+@pytest.mark.parametrize(
+    ("key", "value"),
+    [
+        ("power", "600"),
+        ("tier", None),
+        ("power", float("nan")),
+        ("power", float("inf")),
+        ("power", -1),
+        ("tier", -1),
+        ("stars", True),
+        ("mode", 5),
+    ],
+)
+def test_invalid_run_result_value_is_rejected_naming_key(key, value):
+    run_result = dict(RUN_RESULT, **{key: value})
+    with pytest.raises(RunResultError, match=key):
+        StrikeScene().on_enter(run_result=run_result)
+
+
+def test_shipped_run_result_example_is_accepted():
+    shipped = {
+        "tier": 2,
+        "xp": 300,
+        "stars": 3,
+        "depth": 900,
+        "power": 600,
+        "lives_left": 3,
+        "mode": "normal",
+    }
+    scene = StrikeScene()
+    scene.on_enter(run_result=shipped)
+    assert scene.snapshot()["run_result"] == shipped
+
+
+def test_zero_power_run_result_is_accepted():
+    scene = StrikeScene()
+    scene.on_enter(run_result=dict(RUN_RESULT, power=0))
+    assert scene.snapshot()["run_result"]["power"] == 0
+
+
 def test_reentry_resets_the_scene():
     manager, scene = build()
     for _ in range(3):

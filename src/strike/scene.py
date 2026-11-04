@@ -1,3 +1,4 @@
+import math
 import random
 from enum import StrEnum
 from typing import Any
@@ -36,6 +37,21 @@ def parse_run_result(raw: Any) -> RunResult:
     for key in RUN_RESULT_KEYS:
         if key not in raw:
             raise RunResultError(f"run_result: missing key '{key}'")
+    for key in ("tier", "stars", "lives_left"):
+        value = raw[key]
+        if isinstance(value, bool) or not isinstance(value, int) or value < 0:
+            raise RunResultError(f"run_result: '{key}' must be a non-negative int")
+    for key in ("xp", "depth", "power"):
+        value = raw[key]
+        if (
+            isinstance(value, bool)
+            or not isinstance(value, (int, float))
+            or not math.isfinite(value)
+            or value < 0
+        ):
+            raise RunResultError(f"run_result: '{key}' must be a non-negative finite number")
+    if not isinstance(raw["mode"], str):
+        raise RunResultError("run_result: 'mode' must be a str")
     return RunResult(**{key: raw[key] for key in RUN_RESULT_KEYS})
 
 
