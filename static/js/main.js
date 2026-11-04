@@ -121,17 +121,36 @@ function sliderBar(p, width = 40) {
   return `[${'-'.repeat(at)}|${'-'.repeat(width - 1 - at)}]`;
 }
 
-function drawReport(report, c, name, shown, x) {
-  text(`${c.hits}:`, x, 100, 18, '#e8b04a');
-  report.hits.forEach((hit, i) => {
+function drawReport(report, c, name, shown, x, bottom) {
+  const lineH = 22;
+  const top = 124;
+  const lines = report.hits.map((hit) => {
     const source = c[`source_${hit.source}`] ?? hit.source;
-    const line = `${hit.id} ${name(hit.id)}: -${shown(hit.damage)} ${c.hp} ${shown(hit.hp_after)} (${source})`;
-    text(line, x, 124 + i * 22, 16);
+    return `${hit.id} ${name(hit.id)}: -${shown(hit.damage)} ${c.hp} ${shown(hit.hp_after)} (${source})`;
   });
-  const below = 124 + report.hits.length * 22 + 12;
-  text(`${c.destroyed}: ${report.destroyed.join(', ') || '-'}`, x, below, 16, '#e0524a');
+  const capacity = Math.max(0, Math.floor((bottom - 24 - 12 - top) / lineH));
+  let visible = lines;
+  if (lines.length > capacity) {
+    const hidden = lines.length - (capacity - 1);
+    visible = capacity > 0 ? [...lines.slice(0, capacity - 1), `… +${hidden}`] : [];
+  }
+  ctx.font = '14px monospace';
+  const widest = Math.max(0, ...visible.map((line) => ctx.measureText(line).width));
+  const colX = Math.min(x, WIDTH - 24 - widest);
+  text(`${c.hits}:`, colX, 100, 18, '#e8b04a');
+  visible.forEach((line, i) => text(line, colX, top + i * lineH, 14));
+  const below = top + visible.length * lineH + 12;
+  ctx.font = '14px monospace';
+  let destroyed = `${c.destroyed}: ${report.destroyed.join(', ') || '-'}`;
+  if (ctx.measureText(destroyed).width > WIDTH - 24 - colX) {
+    while (destroyed.length > 0 && ctx.measureText(`${destroyed}…`).width > WIDTH - 24 - colX) {
+      destroyed = destroyed.slice(0, -1);
+    }
+    destroyed = `${destroyed}…`;
+  }
+  text(destroyed, colX, below, 14, '#e0524a');
   const after = `${shown(report.destruction_before)}% -> ${shown(report.destruction_after)}%`;
-  text(`${c.destruction}: ${after}`, x, below + 24, 18, '#2f9e6f');
+  text(`${c.destruction}: ${after}`, colX, below + 24, 18, '#2f9e6f');
 }
 
 function wrapLine(line, maxWidth) {
@@ -150,9 +169,17 @@ function wrapLine(line, maxWidth) {
   return rows;
 }
 
-function drawReportLines(lines, x, y) {
+function drawReportLines(lines, x, y, limit) {
   ctx.font = '16px monospace';
-  const rows = lines.flatMap((line) => wrapLine(line, WIDTH - x - 24));
+  const maxWidth = WIDTH - x - 24;
+  const all = lines.flatMap((line) => wrapLine(line, maxWidth));
+  const capacity = Math.max(0, Math.floor((limit - y) / 20) + 1);
+  const rows = all.slice(0, capacity);
+  if (all.length > capacity && rows.length > 0) {
+    let last = rows[rows.length - 1];
+    while (last.length > 0 && ctx.measureText(`${last}…`).width > maxWidth) last = last.slice(0, -1);
+    rows[rows.length - 1] = `${last}…`;
+  }
   rows.forEach((row, i) => text(row, x, y + i * 20, 16));
 }
 
@@ -202,8 +229,9 @@ function drawStrike(s) {
       const result = s.report.intercepted ? c.intercepted : c.not_intercepted;
       text(`${c.intercept_chance}: ${percent}%   ${result}`, 24, infoY + 96, 22, '#e8b04a');
     }
-    drawReport(s.report, c, name, shown, 24 + s.grid.cols * 140 + 40);
-    drawReportLines(s.report.lines, 24, infoY + 130);
+    const linesY = infoY + 130;
+    drawReport(s.report, c, name, shown, 24 + s.grid.cols * 140 + 40, linesY - 16 - 4);
+    drawReportLines(s.report.lines, 24, linesY, HEIGHT - 30 - 22 - 4);
   }
   text(s.hint, 24, HEIGHT - 30, 22);
 }
