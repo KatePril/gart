@@ -117,7 +117,6 @@ def test_two_full_cycles_update_the_hub_counters():
     assert first_destruction >= 0
     assert first_destruction == first_report["report"]["destruction_after"]
 
-
     second_result, _ = play_cycle(session, cursor_steps=1)
     assert stats.attempts == 2
     assert stats.strikes == 2

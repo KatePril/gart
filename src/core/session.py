@@ -45,7 +45,6 @@ class DevFallScene(Scene):
 
 
 class GameSession:
-
     def __init__(
         self,
         seed: int | None = None,
@@ -89,7 +88,6 @@ class GameSession:
         return self.scenes.snapshot()
 
     async def run(self, receive, send) -> None:
-
         async def reader() -> None:
             while True:
                 self.handle_message(await receive())
