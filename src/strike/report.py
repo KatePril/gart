@@ -50,10 +50,14 @@ def report_lines(
     chance = round(report["chance"] * 100)
     if report["intercepted"]:
         return [*lines, texts.REPORT_INTERCEPTED.format(chance=chance), destruction]
+    if report["direct_damage"] == 0:
+        damage_line = texts.REPORT_IMPACT_WASTED
+    else:
+        damage_line = texts.REPORT_DAMAGE.format(damage=_number(report["direct_damage"]))
     return [
         *lines,
         texts.REPORT_NOT_INTERCEPTED.format(chance=chance),
-        texts.REPORT_DAMAGE.format(damage=_number(report["direct_damage"])),
+        damage_line,
         *_destroyed_lines(report, tactical_map, labels),
         destruction,
     ]

@@ -70,6 +70,33 @@ def test_intercepted_strike_states_interception_and_chance():
     assert not any(line.startswith("Завдано") for line in lines)
 
 
+def test_destroyed_impact_cell_states_wasted_direct_hit():
+    config, tactical_map, labels = setup()
+    impact = tactical_map.sector("x1y0")
+    impact.hp, impact.destroyed = 0.0, True
+    report = resolve_strike(tactical_map, "x2y0", "x1y0", run(600.0), config, FixedRng(0.999))
+    lines = report_lines(report.to_dict(), tactical_map, labels)
+    assert report.direct_damage == 0.0
+    assert texts.REPORT_IMPACT_WASTED in lines
+    assert not any(line.startswith("Завдано") for line in lines)
+    assert lines[3] == texts.REPORT_IMPACT_WASTED
+    assert lines[0].startswith("Ціль:") and "x2y0" in lines[0]
+    assert lines[1].startswith("Влучання:") and "x1y0" in lines[1]
+    assert lines[2].startswith("Снаряд прорвався")
+
+
+def test_regular_strike_states_damage_and_not_wasted():
+    report, lines, _ = lines_for(1000.0, 0.999)
+    assert texts.REPORT_DAMAGE.format(damage="1000") in lines
+    assert texts.REPORT_IMPACT_WASTED not in lines
+
+
+def test_intercepted_strike_has_no_damage_and_no_wasted_line():
+    _, lines, _ = lines_for(1000.0, 0.0, target="x2y0", impact="x2y0")
+    assert texts.REPORT_IMPACT_WASTED not in lines
+    assert not any(line.startswith("Завдано") for line in lines)
+
+
 def test_all_destroyed_report_has_no_strike_line():
     config, tactical_map, labels = setup()
     report = no_strike_report(tactical_map, config)

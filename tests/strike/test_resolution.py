@@ -161,7 +161,9 @@ def test_destroyed_impact_cell_wastes_direct_but_splash_applies():
     impact.hp, impact.destroyed = 0.0, True
     report = strike(tactical_map, config, "x2y2")
     assert impact.hp == 0.0
-    assert report.direct_damage == 600.0
+    assert report.direct_damage == 0.0
+    assert isinstance(report.direct_damage, float)
+    assert isinstance(report.to_dict()["direct_damage"], float)
     assert "x2y2" not in hits_by_id(report)
     assert len(report.hits) == 8
     assert all(hit["source"] == "splash" for hit in report.hits)
@@ -175,7 +177,18 @@ def test_impact_on_destroyed_neighbor_of_target_wastes_direct_hit():
     report = strike(tactical_map, config, "x3y2", target="x2y2")
     assert report.target_id == "x2y2" and report.impact_id == "x3y2"
     assert "x3y2" not in hits_by_id(report)
+    assert report.direct_damage == 0.0
+    assert all(hit["source"] == "splash" for hit in report.hits)
     assert tactical_map.sector("x2y2").hp == pytest.approx(900 - 37.5)
+
+
+def test_regular_strike_reports_dealt_direct_damage():
+    tactical_map, config = build()
+    report = strike(tactical_map, config, "x2y2")
+    direct = [hit for hit in report.hits if hit["source"] == "direct"]
+    assert len(direct) == 1
+    assert report.direct_damage == 600.0
+    assert report.direct_damage == direct[0]["damage"]
 
 
 def test_chance_comes_from_target_not_impact_cell():
@@ -208,6 +221,7 @@ def test_overkill_clamps_to_zero_and_records_applied_damage():
     report = strike(tactical_map, config, "x2y2", power=5000.0)
     impact = tactical_map.sector("x2y2")
     assert impact.hp == 0.0 and impact.destroyed
+    assert report.direct_damage == 5000.0
     assert report.hits[0]["damage"] == 5000.0
     assert report.hits[0]["hp_after"] == 0.0
 

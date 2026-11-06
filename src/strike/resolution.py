@@ -116,9 +116,12 @@ def resolve_strike(
     report = StrikeReport(target_id, impact_id, chance, intercepted, 0.0, before, before)
     if intercepted:
         return report
-    report.direct_damage = direct_damage(run_result, config)
+    nominal = direct_damage(run_result, config)
     resolution = _Resolution(tactical_map, config, report)
-    resolution.hit(impact, report.direct_damage, SOURCE_DIRECT, armored=False)
+    resolution.hit(impact, nominal, SOURCE_DIRECT, armored=False)
+    report.direct_damage = sum(
+        (hit["damage"] for hit in report.hits if hit["source"] == SOURCE_DIRECT), 0.0
+    )
     resolution.splash(impact, splash_pool(run_result, config))
     resolution.drain()
     report.destruction_after = destruction_percent(tactical_map, config.types)
