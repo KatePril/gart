@@ -111,6 +111,16 @@ def _mode_from_dict(data: Any, config: StrikeConfig | None) -> str:
     return mode
 
 
+def _journal_from_dict(data: Any) -> list[str]:
+    if "journal_seen" not in data:
+        return []  # saves made before the journal existed
+    items = _typed(data, "journal_seen", "", list)
+    for index, value in enumerate(items):
+        if not isinstance(value, str):
+            raise CampaignStateError(f"journal_seen[{index}]: expected a string")
+    return list(items)
+
+
 def _check_unique(sectors: list[Sector]) -> None:
     ids: set[str] = set()
     positions: set[tuple[int, int]] = set()
@@ -144,6 +154,7 @@ class CampaignState:
     stats: CampaignStats = field(default_factory=CampaignStats)
     milestones_reached: list[float] = field(default_factory=list)
     mode: str = DEFAULT_MODE
+    journal_seen: list[str] = field(default_factory=list)
 
     @classmethod
     def new(cls, config: StrikeConfig) -> "CampaignState":
@@ -165,6 +176,7 @@ class CampaignState:
         stats = CampaignStats.from_dict(_field(data, "stats", ""))
         reached = _milestones_from_dict(_typed(data, "milestones_reached", "", list))
         mode = _mode_from_dict(data, config)
+        journal_seen = _journal_from_dict(data)
         if reached and reached[-1] > destruction:
             raise CampaignStateError("milestones_reached: must not exceed destruction")
         if max_lives < 1:
@@ -194,6 +206,7 @@ class CampaignState:
             stats=stats,
             milestones_reached=reached,
             mode=mode,
+            journal_seen=journal_seen,
         )
 
     def __eq__(self, other: object) -> bool:
@@ -246,6 +259,10 @@ class CampaignState:
         index = names.index(self.mode) if self.mode in names else -1
         self.mode = names[(index + 1) % len(names)]
 
+    def mark_seen(self, entry_id: str) -> None:
+        if entry_id not in self.journal_seen:
+            self.journal_seen.append(entry_id)
+
     def apply_milestones(self, milestones: tuple[MilestoneConfig, ...]) -> list[MilestoneConfig]:
         """Grants every milestone the destruction has reached; returns the new ones."""
         granted = []
@@ -280,4 +297,5 @@ class CampaignState:
             "stats": self.stats.to_dict(),
             "milestones_reached": list(self.milestones_reached),
             "mode": self.mode,
+            "journal_seen": list(self.journal_seen),
         }
