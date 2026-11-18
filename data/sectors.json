@@ -1,5 +1,11 @@
 {
   "campaign": { "tier_max": 2, "max_lives": 3, "mod_unlocked": false },
+  "milestones": [
+    { "at": 25, "tier_max": 1 },
+    { "at": 50, "tier_max": 1, "max_lives": 1 },
+    { "at": 75, "unlock_mod": true },
+    { "at": 100 }
+  ],
   "grid": { "cols": 6, "rows": 5 },
   "damage": { "damage_per_power": 1.0, "splash_ratio": 0.5 },
   "interception": {

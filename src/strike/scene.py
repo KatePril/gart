@@ -1,5 +1,6 @@
 import math
 import random
+from dataclasses import asdict
 from enum import StrEnum
 from typing import Any
 
@@ -10,7 +11,7 @@ from src.core.scenes import Scene
 from src.fall.run_result import RunResult
 from src.strike import interception, resolution, texts
 from src.strike.aiming import Slider, aim_window, impact_cell
-from src.strike.config import StrikeConfig
+from src.strike.config import MilestoneConfig, StrikeConfig
 from src.strike.map import Sector
 from src.strike.report import report_lines
 from src.strike.resolution import StrikeReport
@@ -77,6 +78,7 @@ class StrikeScene(Scene):
         self.cursor_id: str | None = None
         self.target_id: str | None = None
         self.report: StrikeReport | None = None
+        self.new_milestones: list[MilestoneConfig] = []
         self.slider_x = Slider()
         self.slider_y = Slider()
 
@@ -141,6 +143,7 @@ class StrikeScene(Scene):
             self.rng,
         )
         self.state.update_destruction(self.report.destruction_after)
+        self.new_milestones = self.state.apply_milestones(self.config.milestones)
         self.state.record_strike(self.run_result.depth, self.run_result.stars)
         self.phase = Phase.REPORT
 
@@ -215,6 +218,7 @@ class StrikeScene(Scene):
             },
             "forecast": self._forecast(),
             "report": self._report_snapshot(labels),
+            "milestones": [asdict(milestone) for milestone in self.new_milestones],
             "captions": dict(texts.STRIKE_CAPTIONS),
             "hint": texts.HINTS[self.phase.value],
         }

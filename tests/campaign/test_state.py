@@ -20,7 +20,15 @@ def state(config) -> CampaignState:
 
 def test_new_campaign_to_dict_shape(state):
     data = state.to_dict()
-    assert set(data) == {"destruction", "sectors", "tier_max", "max_lives", "mod_unlocked", "stats"}
+    assert set(data) == {
+        "destruction",
+        "sectors",
+        "tier_max",
+        "max_lives",
+        "mod_unlocked",
+        "stats",
+        "milestones_reached",
+    }
     assert len(data["sectors"]) == 30
     for sector in data["sectors"]:
         assert set(sector) == {"id", "type", "hp", "max_hp", "destroyed", "x", "y"}

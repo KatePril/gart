@@ -117,7 +117,16 @@ def raises_naming(payload: dict, key: str) -> None:
 
 
 @pytest.mark.parametrize(
-    "key", ["destruction", "sectors", "tier_max", "max_lives", "mod_unlocked", "stats"]
+    "key",
+    [
+        "destruction",
+        "sectors",
+        "tier_max",
+        "max_lives",
+        "mod_unlocked",
+        "stats",
+        "milestones_reached",
+    ],
 )
 def test_missing_top_level_key(payload, key):
     del payload[key]
