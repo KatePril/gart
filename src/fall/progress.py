@@ -9,6 +9,7 @@ from src.core.configs import ConfigError
 class TierConfig:
     threshold: float
     coef: float
+    name: str = ""
 
 
 @dataclass(frozen=True)
@@ -21,7 +22,9 @@ class ProgressConfig:
 
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> "ProgressConfig":
-        tiers = tuple(TierConfig(t["threshold"], t["coef"]) for t in data["tiers"])
+        tiers = tuple(
+            TierConfig(t["threshold"], t["coef"], t.get("name", "")) for t in data["tiers"]
+        )
         if not tiers or tiers[0].threshold != 0:
             raise ConfigError("tiers.json: the first tier must start at XP 0")
         thresholds = [tier.threshold for tier in tiers]
@@ -78,6 +81,17 @@ class RunProgress:
     @property
     def power(self) -> float:
         return self.config.power(self.xp, self.tier)
+
+    @property
+    def tier_name(self) -> str:
+        return self.config.tiers[self.tier].name
+
+    @property
+    def next_tier_xp(self) -> float | None:
+        """XP threshold of the next tier this run can reach, None at the cap."""
+        if self.tier >= self.tier_max:
+            return None
+        return self.config.tiers[self.tier + 1].threshold
 
     def add_stars(self, count: int) -> None:
         self.stars += count

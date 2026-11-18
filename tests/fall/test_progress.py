@@ -196,3 +196,29 @@ def test_crossing_the_shaft_is_fast():
         body.step(1 / 60, 1)
         steps += 1
     assert steps / 60 < 1.5
+
+
+def test_shipped_tiers_have_gdd_names():
+    config = ProgressConfig.from_dict(ConfigLoader().load("tiers.json"))
+    assert [tier.name for tier in config.tiers] == [
+        "Куля",
+        "Болванка",
+        "Керований снаряд",
+        "Дрон-камікадзе",
+        "Ракета",
+    ]
+
+
+def test_tier_name_defaults_to_empty():
+    config = ProgressConfig.from_dict({"tiers": [{"threshold": 0, "coef": 1.0}]})
+    assert config.tiers[0].name == ""
+
+
+def test_next_tier_xp_follows_the_run_and_stops_at_the_cap():
+    config = ProgressConfig.from_dict(ConfigLoader().load("tiers.json"))
+    progress = RunProgress(config, tier_max=2)
+    assert (progress.tier_name, progress.next_tier_xp) == ("Куля", 100)
+    progress.xp = 150
+    assert (progress.tier_name, progress.next_tier_xp) == ("Болванка", 300)
+    progress.xp = 5000
+    assert (progress.tier_name, progress.next_tier_xp) == ("Керований снаряд", None)
