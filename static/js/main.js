@@ -264,6 +264,13 @@ function drawStrike(s) {
   text(s.hint, 24, HEIGHT - 30, 22);
 }
 
+function drawPause(p) {
+  ctx.fillStyle = 'rgba(5, 7, 10, 0.75)';
+  ctx.fillRect(0, 0, WIDTH, HEIGHT);
+  text(p.title, WIDTH / 2, HEIGHT / 2 - 10, 56, '#e8b04a', 'center');
+  text(p.hint, WIDTH / 2, HEIGHT / 2 + 40, 24, '#9fb3c8', 'center');
+}
+
 function render(now) {
   hud.frame(now);
   ctx.clearRect(0, 0, WIDTH, HEIGHT);
@@ -278,6 +285,7 @@ function render(now) {
   } else {
     text('Connecting...', 24, 40);
   }
+  if (state.pause) drawPause(state.pause);
   requestAnimationFrame(render);
 }
 

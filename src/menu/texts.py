@@ -41,3 +41,6 @@ PAGE_LINES = MappingProxyType(
         ),
     }
 )
+
+PAUSE_TITLE = "Пауза"
+PAUSE_HINT = "Esc: продовжити, Пробіл: вийти до штабу"

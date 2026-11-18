@@ -13,6 +13,7 @@ from src.core.input import InputState
 from src.core.loop import PHYSICS_STEP, FixedStepLoop
 from src.core.scenes import Scene, SceneManager
 from src.fall.scene import FallScene
+from src.menu.pause import PauseControl
 from src.menu.scene import MenuScene
 from src.strike.config import StrikeConfig
 from src.strike.scene import StrikeScene
@@ -72,10 +73,14 @@ class GameSession:
             self.scenes.register(DevFallScene(dev_run_result))
         self.scenes.register(self.strike)
         self.scenes.switch("menu")
+        self.pause = PauseControl(self.scenes)
         self.loop = FixedStepLoop(self._tick)
 
     def _tick(self, dt: float) -> None:
-        self.scenes.handle_input(self.input.consume_pressed(), self.input.axis)
+        pressed = self.input.consume_pressed()
+        if self.pause.handle(pressed):
+            return
+        self.scenes.handle_input(pressed, self.input.axis)
         self.scenes.update(dt)
 
     def handle_message(self, message: dict[str, Any]) -> None:
@@ -101,6 +106,7 @@ class GameSession:
     def advance(self, delta_time: float) -> dict[str, Any]:
         self.loop.advance(delta_time)
         snapshot = self.scenes.snapshot()
+        snapshot["pause"] = self.pause.snapshot()
         save = self.saves.changes(self.campaign)
         if save is not None:
             snapshot["save"] = save

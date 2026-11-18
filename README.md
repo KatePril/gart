@@ -23,7 +23,8 @@ Controls:
 - Strike, target selection: A/left and D/right step the cursor over non-destroyed sectors (wraps around), Space confirms the target.
 - Strike, aiming: Space freezes the horizontal slider, then the vertical slider.
 - Strike report: Space returns to the hub.
-- Esc, E and Tab are ignored in the hub and strike scenes.
+- Fall: Esc pauses and resumes; Space while paused leaves to the hub.
+- E and Tab are ignored in the hub and strike scenes; Esc is ignored there too.
 
 ## Tests and lint
 
