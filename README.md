@@ -36,6 +36,15 @@ pytest --cov=src --cov-report=term-missing
 ruff check .
 ```
 
+## Balance
+
+```bash
+python -m tools.balance --campaigns 1000
+python -m tools.balance --star-rate 0.5 --death-per-km 0.3 --mode hardcore --hp-scale 0.8
+```
+
+Simulates whole campaigns with the real strike code and prints how many strikes it takes to reach 100% (GDD target: ~25-30 successful strikes).
+
 ## Layout
 
 - `src/core/` — fixed-step loop, input, scene manager, config loader, game session
@@ -45,5 +54,6 @@ ruff check .
 - `src/menu/` — main menu scene, pause and their texts
 - `src/narrative/` — operational journal (`journal.json`), journal scene with rewards and final stats
 - `data/` — `physics.json`, `tiers.json`, `obstacles.json`, `gates.json`, `sectors.json`, `journal.json`, `sections/`
+- `tools/` — `balance.py` campaign simulator
 - `static/` — canvas client (rendering and key capture only)
 - `tests/core/`, `tests/fall/`, `tests/strike/`, `tests/campaign/`

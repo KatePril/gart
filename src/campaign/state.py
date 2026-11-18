@@ -177,14 +177,14 @@ class CampaignState:
         reached = _milestones_from_dict(_typed(data, "milestones_reached", "", list))
         mode = _mode_from_dict(data, config)
         journal_seen = _journal_from_dict(data)
-        if reached and reached[-1] > destruction:
-            raise CampaignStateError("milestones_reached: must not exceed destruction")
         if max_lives < 1:
             raise CampaignStateError("max_lives: must be at least 1")
         if tier_max < 0:
             raise CampaignStateError("tier_max: must not be negative")
         if not 0 <= destruction <= MAX_DESTRUCTION:
             raise CampaignStateError("destruction: must be within 0..100")
+        if reached and reached[-1] > destruction:
+            raise CampaignStateError("milestones_reached: must not exceed destruction")
         sectors = [_sector_from_dict(item, index) for index, item in enumerate(raw_sectors)]
         _check_unique(sectors)
         tactical_map = _map_from_sectors(sectors)
