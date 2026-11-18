@@ -28,10 +28,10 @@ def state(config) -> CampaignState:
 def destroy_until(state: CampaignState, config: StrikeConfig, percent: float) -> None:
     """Destroys sectors in map order until the destruction reaches `percent`."""
     for sector in state.tactical_map.sectors:
-        if destruction_percent(state.tactical_map, config.types) >= percent:
+        if destruction_percent(state.tactical_map) >= percent:
             break
         sector.hp, sector.destroyed = 0.0, True
-    state.update_destruction(destruction_percent(state.tactical_map, config.types))
+    state.update_destruction(destruction_percent(state.tactical_map))
 
 
 def test_shipped_milestones(config):

@@ -308,10 +308,10 @@ def test_tier_changes_chance_and_power_changes_damage():
 
 def test_destruction_before_and_after_match_destruction_percent():
     tactical_map, config = build()
-    before = destruction_percent(tactical_map, config.types)
+    before = destruction_percent(tactical_map)
     report = strike(tactical_map, config, "x2y2", power=5000.0)
     assert report.destruction_before == before == 0.0
-    assert report.destruction_after == destruction_percent(tactical_map, config.types)
+    assert report.destruction_after == destruction_percent(tactical_map)
     assert report.destruction_after > 0.0
 
 

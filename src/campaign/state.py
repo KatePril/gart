@@ -192,7 +192,7 @@ class CampaignState:
             for index, sector in enumerate(sectors):
                 if sector.type not in config.types:
                     raise CampaignStateError(f"sectors[{index}].type: unknown type")
-            if abs(destruction - destruction_percent(tactical_map, config.types)) > 1e-6:
+            if abs(destruction - destruction_percent(tactical_map)) > 1e-6:
                 raise CampaignStateError("destruction: inconsistent with sectors")
             expected = [m.at for m in config.milestones if m.at <= destruction]
             if reached != expected:
