@@ -151,7 +151,27 @@ function crosshair(ctx, x0, y0, rows, cols, slider) {
   ctx.stroke();
 }
 
-// view: {sectors, labels, grid, forecast?, cursorId?, targetId?, slider?, coveringIds?, tipId?}
+// Flight path from the launch point to the target, through cell centers.
+function flightPath(ctx, x0, y0, path, now) {
+  const center = ([x, y]) => [x0 + (x + 0.5) * CELL_W, y0 + (y + 0.5) * CELL_H];
+  ctx.save();
+  ctx.strokeStyle = PALETTE.accent;
+  ctx.lineWidth = 3;
+  ctx.setLineDash([12, 8]);
+  ctx.lineDashOffset = -now / 25;
+  ctx.beginPath();
+  path.map(center).forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
+  ctx.stroke();
+  const [sx, sy] = center(path[0]);
+  ctx.setLineDash([]);
+  ctx.fillStyle = PALETTE.accent;
+  ctx.beginPath();
+  ctx.arc(sx, sy, 6, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+}
+
+// view: {sectors, labels, grid, forecast?, cursorId?, targetId?, slider?, coveringIds?, tipId?, path?}
 export function drawSectorMap(ctx, x0, y0, view, now = 0) {
   const covering = new Set(view.coveringIds ?? []);
   view.sectors.forEach((sector) => {
@@ -163,5 +183,6 @@ export function drawSectorMap(ctx, x0, y0, view, now = 0) {
     if (sector.id === view.targetId) frame(ctx, x, y, PALETTE.danger);
     if (sector.id === view.cursorId) frame(ctx, x, y, PALETTE.star);
   });
+  if (view.path?.length) flightPath(ctx, x0, y0, view.path, now);
   if (view.slider?.active) crosshair(ctx, x0, y0, view.grid.rows, view.grid.cols, view.slider);
 }

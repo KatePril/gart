@@ -54,12 +54,14 @@ REPORT_NO_TARGETS = "Усі сектори вже знищено, удару н�
 FORECAST_LEGEND = (
     "% на секторі — шанс, що ППО зіб'є снаряд",
     "Генератори живлять ППО: без живлення ППО вдвічі слабша",
-    "Сині мітки — ППО, що прикриває ціль; пунктир — що знищити спершу",
+    "Лінія — шлях снаряда від найближчої точки; сині мітки — ППО, що його обстрілює",
+    "Пунктир — що знищити спершу",
 )
 FORECAST_BASE = "База: +{value}"
-FORECAST_POWERED = "ППО поруч: {count} × {each}"
-FORECAST_UNPOWERED = "ППО без живлення: {count} × {each}"
-FORECAST_NO_AIR_DEFENSE = "Поруч немає ППО"
+FORECAST_NEAR = "ППО біля цілі: {count} → +{value}"
+FORECAST_PATH = "ППО на шляху: {count} → +{value}"
+FORECAST_UNPOWERED = "з них без живлення: {count} (вдвічі слабші)"
+FORECAST_NO_AIR_DEFENSE = "На шляху й біля цілі немає ППО"
 FORECAST_TARGET_BONUS = "Захист цілі: +{value}"
 FORECAST_TIER = "Рівень снаряда T{tier}: −{value}"
 FORECAST_TOTAL = "Разом: {value}% (від 0 до 80%)"

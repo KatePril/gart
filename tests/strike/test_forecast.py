@@ -31,7 +31,7 @@ def test_command_center_breakdown_matches_the_chance(tactical_map, config):
     assert result.chance == pytest.approx(0.7)
     assert result.lines == (
         texts.FORECAST_BASE.format(value="5%"),
-        texts.FORECAST_POWERED.format(count=5, each="15%"),
+        texts.FORECAST_NEAR.format(count=5, value="75%"),
         texts.FORECAST_TARGET_BONUS.format(value="10%"),
         texts.FORECAST_TIER.format(tier=4, value="20%"),
         texts.FORECAST_TOTAL.format(value=70),

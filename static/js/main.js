@@ -254,6 +254,7 @@ function drawStrike(s) {
     slider: s.slider,
     coveringIds: s.explanation?.covering_ids,
     tipId: s.explanation?.tip_id,
+    path: s.explanation?.path,
   }, performance.now());
   if (s.explanation) drawExplanation(s, 24 + s.grid.cols * CELL_W + 24, 96);
 
