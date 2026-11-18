@@ -25,6 +25,7 @@ Controls:
 - Strike report: Space returns to the hub.
 - Journal (briefing, first strike, milestones, final report): Space shows the next entry, then opens the hub.
 - Fall: Esc pauses and resumes; Space while paused leaves to the hub.
+- Fall: E activates the "Непробивність" mod after the 75% milestone (3 s invulnerability, 30 s cooldown).
 - E and Tab are ignored in the hub and strike scenes; Esc is ignored in the strike scene.
 
 ## Tests and lint
