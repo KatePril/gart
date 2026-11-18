@@ -36,16 +36,16 @@ def test_preview_leaves_the_real_map_untouched(tactical_map, config):
 def test_weak_strike_leaves_the_target_standing(tactical_map, config):
     result = insight(tactical_map, config, tactical_map.sector("x2y0"), run(1200))
     assert result.title == "КЦ"
-    assert result.facts == (texts.INSIGHT_HP.format(hp=3000, max_hp=3000),)
+    assert result.facts == (texts.INSIGHT_HP.format(hp=2250, max_hp=2250),)
     assert result.strike[0] == texts.INSIGHT_DAMAGE.format(damage=1200)
-    assert result.strike[1] == texts.INSIGHT_SURVIVES.format(hp=1800)
+    assert result.strike[1] == texts.INSIGHT_SURVIVES.format(hp=1050)
     assert result.destroy == texts.INSIGHT_EFFECTS["command"]
 
 
 def test_overkill_counts_only_the_hp_taken(tactical_map, config):
     result = insight(tactical_map, config, tactical_map.sector("x2y1"), run(1200))
     assert result.strike[:2] == (
-        texts.INSIGHT_DAMAGE.format(damage=600),
+        texts.INSIGHT_DAMAGE.format(damage=450),
         texts.INSIGHT_KILLS,
     )
 
