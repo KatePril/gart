@@ -184,6 +184,7 @@ class FallScene(Scene):
         return {
             "depth": self.body.depth,
             "x": self.body.x,
+            "tilt": self.body.vx / self.physics_config.lateral_max_speed,
             "speed": self.body.speed,
             "slowed": self.body.slow_timer > 0,
             "dead": self.dead,

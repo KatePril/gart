@@ -66,3 +66,13 @@ def test_snapshot_carries_hud_texts_and_messages():
     assert scene.snapshot()["message"] == texts.MSG_RESPAWN
     scene.lives = 0
     assert scene.snapshot()["message"] == texts.MSG_RUN_OVER
+
+
+def test_snapshot_tilt_follows_lateral_speed():
+    scene = FallScene()
+    scene.on_enter(seed=1)
+    assert scene.snapshot()["tilt"] == 0
+    scene.body.vx = scene.physics_config.lateral_max_speed / 2
+    assert scene.snapshot()["tilt"] == 0.5
+    scene.body.vx = -scene.physics_config.lateral_max_speed
+    assert scene.snapshot()["tilt"] == -1
