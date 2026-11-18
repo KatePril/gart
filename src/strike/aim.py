@@ -42,6 +42,15 @@ def impact_point(bounds: Bounds, px: float, py: float) -> Point:
     return (x0 + px * (x1 - x0), y0 + py * (y1 - y0))
 
 
+CRATER_MIN = 0.12  # crater radius in cells for a weak hit
+CRATER_MAX = 0.45
+CRATER_PER_DAMAGE = 1 / 6000
+
+
+def crater_radius(damage: float) -> float:
+    return min(CRATER_MAX, CRATER_MIN + damage * CRATER_PER_DAMAGE)
+
+
 def accuracy(region: Region, mark: Point, point: Point, minimum: float = MIN_ACCURACY) -> float:
     """1.0 on the mark, falling linearly to `minimum` one region radius away."""
     radius = math.sqrt(area(list(region.polygon)) / math.pi)

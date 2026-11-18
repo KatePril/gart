@@ -601,6 +601,7 @@ def test_report_is_the_structured_strike_report():
         "destruction_before",
         "destruction_after",
         "lines",
+        "flight",
     }
     assert report["intercepted"] is False
     expected = 300.0 * scene.config.damage.damage_per_power * scene.accuracy

@@ -55,5 +55,20 @@ def flight_paths(tactical_map: TacticalMap, target: Sector) -> list[list[Cell]]:
     return [line(origin, goal) for origin in launch_origins(tactical_map, target)]
 
 
+OUTSIDE = 0.6  # how far beyond the map edge a strike starts, in cells
+
+
+def edge_point(tactical_map: TacticalMap, cell: Cell) -> tuple[float, float]:
+    """A launch point just outside the map edge next to `cell`."""
+    x, y = cell
+    if y == 0:
+        return (x + 0.5, -OUTSIDE)
+    if y == tactical_map.rows - 1:
+        return (x + 0.5, tactical_map.rows + OUTSIDE)
+    if x == 0:
+        return (-OUTSIDE, y + 0.5)
+    return (tactical_map.cols + OUTSIDE, y + 0.5)
+
+
 def distance_to_path(sector: Sector, path: list[Cell]) -> int:
     return min(_distance((sector.x, sector.y), cell) for cell in path)

@@ -41,6 +41,7 @@ STRIKE_CAPTIONS = MappingProxyType(
         "insight_destroy": "Що дасть знищення цілі",
         "fire": "ВИСТРІЛ",
         "accuracy": "Точність",
+        "skip": "Пробіл або клік: пропустити",
     }
 )
 
