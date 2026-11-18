@@ -9,6 +9,7 @@ export const PALETTE = {
   accent: '#e8b04a',
   danger: '#e0524a',
   ok: '#2f9e6f',
+  okLight: '#5fe0a0',
   info: '#6fb1e8',
   star: '#f5e663',
   starGlow: 'rgba(245, 230, 99, 0.25)',
@@ -27,3 +28,12 @@ export const PALETTE = {
   net: '#4fa3a5',
   netFill: 'rgba(79, 163, 165, 0.18)',
 };
+
+// Shaft and wall colors per depth band, from the top band (index 0) to the core.
+export const BANDS = [
+  { shaft: '#111a26', wall: '#3a4a5e' },
+  { shaft: '#14191f', wall: '#5a4a3a' },
+  { shaft: '#121a1a', wall: '#3f5a55' },
+  { shaft: '#1a1416', wall: '#5e3a3e' },
+  { shaft: '#1c1410', wall: '#7a4a2a' },
+];

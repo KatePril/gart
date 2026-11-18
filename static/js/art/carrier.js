@@ -72,7 +72,7 @@ const smoke = (ctx, r, now) => {
   }
 };
 
-// T0 Куля, T1 Болванка, T2 Керований снаряд, T3 Дрон-камікадзе, T4 Ракета.
+// T0 bullet, T1 blank, T2 guided shell, T3 kamikaze drone, T4 rocket.
 const TIERS = [
   [sphere],
   [body(-1.6, 0.6, 0.6), nose(0.6, 1.6, 0.6)],
@@ -90,7 +90,7 @@ function shield(ctx, r) {
 }
 
 // `tilt` in -1..1 leans the carrier along its lateral speed.
-export function drawCarrier(ctx, { tier, x, y, r, tilt = 0, dead, slowed, invulnerable, now }) {
+export function drawCarrier(ctx, { tier, x, y, r, tilt = 0, dead, invulnerable, now }) {
   const parts = TIERS[Math.max(0, Math.min(tier, TIERS.length - 1))];
   ctx.save();
   ctx.translate(x, y);
@@ -99,10 +99,6 @@ export function drawCarrier(ctx, { tier, x, y, r, tilt = 0, dead, slowed, invuln
   parts.forEach((part) => part(ctx, r, now));
   ctx.globalAlpha = 1;
   if (invulnerable) shield(ctx, r);
-  if (slowed) {
-    ctx.fillStyle = 'rgba(111, 177, 232, 0.35)';
-    ctx.fillRect(-1.2 * r, -2.2 * r, 2.4 * r, 4.4 * r);
-  }
   if (dead) {
     ctx.fillStyle = 'rgba(224, 82, 74, 0.6)';
     ctx.beginPath();
