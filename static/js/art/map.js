@@ -253,7 +253,24 @@ function aimMarks(ctx, project, aim, now) {
   }
 }
 
-// view: {sectors, labels, forecast?, cursorId?, targetId?, slider?, coveringIds?, tipId?, path?}
+function craters(ctx, project, list, scaleX, scaleY) {
+  for (const crater of list) {
+    const [x, y] = project([crater.x, crater.y]);
+    const rx = crater.r * scaleX;
+    const ry = crater.r * scaleY;
+    const pit = ctx.createRadialGradient(x, y, 0, x, y, Math.max(rx, ry));
+    pit.addColorStop(0, 'rgba(8, 6, 5, 0.95)');
+    pit.addColorStop(0.6, 'rgba(30, 22, 16, 0.8)');
+    pit.addColorStop(1, 'rgba(30, 22, 16, 0)');
+    ctx.fillStyle = pit;
+    ctx.beginPath();
+    ctx.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
+}
+
+// view: {sectors, labels, forecast?, cursorId?, targetId?, slider?, coveringIds?, tipId?, path?,
+//        aim?, craters?, overlay?(project, centers)}
 export function drawSectorMap(ctx, x0, y0, geometry, view, now = 0) {
   if (!geometry) return;
   const project = projector(x0, y0, geometry);
@@ -265,6 +282,7 @@ export function drawSectorMap(ctx, x0, y0, geometry, view, now = 0) {
   }
   const covering = new Set(view.coveringIds ?? []);
   view.sectors.forEach((sector) => regionShape(ctx, sector, shapes[sector.id], centers[sector.id]));
+  craters(ctx, project, view.craters ?? [], MAP_W / geometry.cols, MAP_H / geometry.rows);
   view.sectors.forEach((sector) => {
     regionInfo(ctx, sector, centers[sector.id], view);
     if (covering.has(sector.id)) coverRing(ctx, centers[sector.id]);
@@ -275,4 +293,5 @@ export function drawSectorMap(ctx, x0, y0, geometry, view, now = 0) {
   if (view.path?.length) flightPath(ctx, centers, view.path, now);
   if (view.slider?.active) crosshair(ctx, project, view.slider);
   if (view.aim) aimMarks(ctx, project, view.aim, now);
+  view.overlay?.(project, centers);
 }

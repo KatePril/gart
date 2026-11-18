@@ -6,6 +6,7 @@ import { drawCarrier } from './art/carrier.js';
 import { BANDS } from './art/palette.js';
 import { MAP_H, MAP_W, drawSectorMap, regionAt, riskColor } from './art/map.js';
 import { drawGate, drawNetDrag, drawObstacle, drawStar } from './art/shaft.js';
+import { drawStrikeShow, landed, showLength } from './art/strikefx.js';
 
 const ctx = setupCanvas(document.getElementById('game'));
 const hud = createHud(ctx);
@@ -25,8 +26,57 @@ socket.addEventListener('message', (e) => {
   if (state.save) writeSave(state.save);
 });
 
+let show = null; // the strike replay being played: {key, start}
+
+function playing() {
+  return show !== null && performance.now() - show.start < showLength();
+}
+
+// Space or a click during the replay skips it instead of leaving the report.
+function isSkip(msg) {
+  return msg.type === 'fire' || (msg.type === 'key_down' && msg.code === 'Space');
+}
+
 function send(msg) {
+  if (playing() && isSkip(msg)) {
+    show.start = -Infinity;
+    return;
+  }
   if (socket.readyState === WebSocket.OPEN) socket.send(JSON.stringify(msg));
+}
+
+// Milliseconds into the replay of the current report, or null when nothing plays.
+function replayTime(s, now) {
+  if (s.phase !== 'report' || !s.report?.flight) {
+    show = null;
+    return null;
+  }
+  const key = s.campaign.stats.strikes;
+  if (!show || show.key !== key) show = { key, start: now };
+  const elapsed = now - show.start;
+  return elapsed < showLength() ? elapsed : null;
+}
+
+// What the map shows during the replay: the sectors and craters from before the blast.
+function replayView(s, elapsed) {
+  const flight = s.report.flight;
+  if (elapsed === null || landed(flight, elapsed)) {
+    return { sectors: s.campaign.sectors, craters: s.campaign.craters };
+  }
+  const before = Object.fromEntries(flight.sectors_before.map((item) => [item.id, item]));
+  const sectors = s.campaign.sectors.map((sector) => ({ ...sector, ...before[sector.id] }));
+  const craters = flight.intercepted ? s.campaign.craters : s.campaign.craters.slice(0, -1);
+  return { sectors, craters };
+}
+
+function replayOverlay(s, elapsed, now) {
+  const flight = s.report.flight;
+  return (project, centers) => drawStrikeShow(ctx, {
+    origin: project(flight.origin),
+    impact: project(flight.impact),
+    shooters: flight.shooters.map((id) => centers[id]).filter(Boolean),
+    intercepted: flight.intercepted,
+  }, elapsed, s.projectile.tier, now);
 }
 
 setupInput(send);
@@ -172,7 +222,11 @@ function drawHub(s) {
   const shown = (value) => (typeof value === 'number' ? Number(value.toFixed(1)) : value);
   text(`${c.destruction}: ${shown(s.campaign.destruction)}%`, 24, 40, 28, '#e8b04a');
 
-  drawSectorMap(ctx, 24, 64, regions, { sectors: s.campaign.sectors, labels: s.labels });
+  drawSectorMap(ctx, 24, 64, regions, {
+    sectors: s.campaign.sectors,
+    craters: s.campaign.craters,
+    labels: s.labels,
+  });
 
   const infoX = 24 + MAP_W + 40;
   const lines = [
@@ -271,8 +325,13 @@ function drawStrike(s) {
     '#e8b04a',
   );
 
+  const now = performance.now();
+  const elapsed = replayTime(s, now);
+  const view = s.report ? replayView(s, elapsed) : s.campaign;
   drawSectorMap(ctx, STRIKE_MAP.x, STRIKE_MAP.y, regions, {
-    sectors: s.campaign.sectors,
+    sectors: view.sectors,
+    craters: view.craters,
+    overlay: elapsed === null ? null : replayOverlay(s, elapsed, now),
     labels: s.labels,
     grid: s.grid,
     forecast: s.forecast,
@@ -282,8 +341,8 @@ function drawStrike(s) {
     coveringIds: s.explanation?.covering_ids,
     tipId: s.explanation?.tip_id,
     path: s.explanation?.path,
-    aim: s.aim,
-  }, performance.now());
+    aim: elapsed === null ? s.aim : { mark: s.aim.mark },
+  }, now);
   if (s.insight && s.explanation) drawTargetPanel(s);
 
   const infoY = 76 + MAP_H + 30;
@@ -292,6 +351,10 @@ function drawStrike(s) {
   if (s.phase === 'aim_x' || s.phase === 'aim_y') {
     text(`${c.slider_x}: ${sliderBar(s.slider.x)}`, 24, infoY + 64, 22);
     text(`${c.slider_y}: ${sliderBar(s.slider.y)}`, 24, infoY + 96, 22);
+  }
+  if (elapsed !== null) {
+    text(c.skip, 24, HEIGHT - 30, 22);
+    return;
   }
   if (s.report) {
     const accuracy = Math.round((s.aim.accuracy ?? 1) * 100);
