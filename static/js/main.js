@@ -282,6 +282,7 @@ function drawStrike(s) {
     coveringIds: s.explanation?.covering_ids,
     tipId: s.explanation?.tip_id,
     path: s.explanation?.path,
+    aim: s.aim,
   }, performance.now());
   if (s.insight && s.explanation) drawTargetPanel(s);
 
@@ -293,7 +294,8 @@ function drawStrike(s) {
     text(`${c.slider_y}: ${sliderBar(s.slider.y)}`, 24, infoY + 96, 22);
   }
   if (s.report) {
-    text(`${c.impact}: ${name(s.report.impact_id)}`, 24, infoY + 64, 22, '#e0524a');
+    const accuracy = Math.round((s.aim.accuracy ?? 1) * 100);
+    text(`${c.impact}: ${name(s.report.impact_id)}   ${c.accuracy}: ${accuracy}%`, 24, infoY + 64, 22, '#e0524a');
     if (s.report.chance !== null) {
       const percent = Math.round(s.report.chance * 100);
       const result = s.report.intercepted ? c.intercepted : c.not_intercepted;

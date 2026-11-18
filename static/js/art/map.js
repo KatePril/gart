@@ -227,6 +227,32 @@ export function regionAt(x0, y0, geometry, point) {
   return null;
 }
 
+// The point to hit: a pulsing reticle; after the shot, a cross where it landed.
+function aimMarks(ctx, project, aim, now) {
+  if (aim.mark) {
+    const [mx, my] = project(aim.mark);
+    const pulse = 1 + 0.2 * Math.sin(now / 150);
+    ctx.strokeStyle = PALETTE.star;
+    ctx.lineWidth = 2;
+    for (const r of [6, 13 * pulse]) {
+      ctx.beginPath();
+      ctx.arc(mx, my, r, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+  }
+  if (aim.impact) {
+    const [ix, iy] = project(aim.impact);
+    ctx.strokeStyle = PALETTE.danger;
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(ix - 8, iy - 8);
+    ctx.lineTo(ix + 8, iy + 8);
+    ctx.moveTo(ix + 8, iy - 8);
+    ctx.lineTo(ix - 8, iy + 8);
+    ctx.stroke();
+  }
+}
+
 // view: {sectors, labels, forecast?, cursorId?, targetId?, slider?, coveringIds?, tipId?, path?}
 export function drawSectorMap(ctx, x0, y0, geometry, view, now = 0) {
   if (!geometry) return;
@@ -248,4 +274,5 @@ export function drawSectorMap(ctx, x0, y0, geometry, view, now = 0) {
   if (view.cursorId) outline(ctx, shapes[view.cursorId], PALETTE.star, 4);
   if (view.path?.length) flightPath(ctx, centers, view.path, now);
   if (view.slider?.active) crosshair(ctx, project, view.slider);
+  if (view.aim) aimMarks(ctx, project, view.aim, now);
 }
