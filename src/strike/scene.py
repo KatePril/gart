@@ -12,6 +12,7 @@ from src.fall.run_result import RunResult
 from src.strike import interception, resolution, texts
 from src.strike.aiming import Slider, aim_window, impact_cell
 from src.strike.config import MilestoneConfig, StrikeConfig
+from src.strike.forecast import forecast
 from src.strike.map import Sector
 from src.strike.report import report_lines
 from src.strike.resolution import StrikeReport
@@ -152,6 +153,17 @@ class StrikeScene(Scene):
             self.state.tactical_map, self.config, sector, self.run_result.tier
         )
 
+    def _explained_id(self) -> str | None:
+        return self.cursor_id if self.phase is Phase.SELECT else self.target_id
+
+    def _explanation(self) -> dict[str, Any] | None:
+        sector_id = self._explained_id()
+        if self.run_result is None or sector_id is None or self.phase is Phase.REPORT:
+            return None
+        target = self.state.tactical_map.sector(sector_id)
+        tier = self.run_result.tier
+        return forecast(self.state.tactical_map, self.config, target, tier).to_dict()
+
     def _forecast(self) -> dict[str, float]:
         if self.run_result is None:
             return {}
@@ -217,6 +229,8 @@ class StrikeScene(Scene):
                 "active": self._active_axis(),
             },
             "forecast": self._forecast(),
+            "explanation": self._explanation(),
+            "legend": list(texts.FORECAST_LEGEND),
             "report": self._report_snapshot(labels),
             "milestones": [asdict(milestone) for milestone in self.new_milestones],
             "captions": dict(texts.STRIKE_CAPTIONS),
