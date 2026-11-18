@@ -1,8 +1,8 @@
 from types import MappingProxyType
 
-HINT_SELECT = "A/D: обрати ціль, Пробіл: підтвердити"
-HINT_AIM_X = "Пробіл: зупинити приціл по горизонталі"
-HINT_AIM_Y = "Пробіл: зупинити приціл по вертикалі"
+HINT_SELECT = "Клік або A/D: обрати ціль · ВИСТРІЛ або Пробіл: підтвердити"
+HINT_AIM_X = "Клік або Пробіл: зупинити приціл по горизонталі"
+HINT_AIM_Y = "Клік або Пробіл: зупинити приціл по вертикалі"
 HINT_REPORT = "Пробіл: повернутися до штабу"
 
 HINTS = MappingProxyType(
@@ -37,6 +37,9 @@ STRIKE_CAPTIONS = MappingProxyType(
         "source_splash": "осколки",
         "source_explosion": "вибух",
         "explain_title": "Чому такий шанс перехоплення",
+        "insight_strike": "Якщо снаряд долетить",
+        "insight_destroy": "Що дасть знищення цілі",
+        "fire": "ВИСТРІЛ",
     }
 )
 
@@ -75,5 +78,22 @@ TRAIT_EFFECTS = MappingProxyType(
         "air_cover_lost": "Прикриття від ППО втрачено",
         "command_lost": "Керування втрачено",
         "destroyed": "Без додаткових наслідків",
+    }
+)
+
+INSIGHT_HP = "HP: {hp} / {max_hp}"
+INSIGHT_ARMOR = "Броня: {armor}% (гасить осколки й вибухи)"
+INSIGHT_DAMAGE = "Шкода цілі: {damage}"
+INSIGHT_KILLS = "Ціль буде знищена"
+INSIGHT_SURVIVES = "Ціль вистоїть: залишиться {hp} HP"
+INSIGHT_CHAIN = "Також буде знищено: {names}"
+INSIGHT_GAIN = "Руйнування: +{gain}%"
+INSIGHT_EFFECTS = MappingProxyType(
+    {
+        "air_cover": "Зникне прикриття ППО: шанс перехоплення впаде для {count} секторів",
+        "power_supply": "Знеструмить ППО: {count} (стануть вдвічі слабші)",
+        "explosion": "Вибух складу: {damage} шкоди сусіднім секторам",
+        "command": "ППО по всій карті перестане працювати",
+        "none": "Особливих наслідків немає",
     }
 )

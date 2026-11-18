@@ -40,6 +40,10 @@ class InputState:
         self._held_keys.add(code)
         self._pressed.add(action)
 
+    def press(self, action: Action) -> None:
+        """A one-off action that comes from the mouse rather than from a key."""
+        self._pressed.add(action)
+
     def key_up(self, code: str) -> None:
         self._held_keys.discard(code)
 

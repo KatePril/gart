@@ -13,6 +13,7 @@ from src.strike import interception, resolution, texts
 from src.strike.aiming import Slider, aim_window, impact_cell
 from src.strike.config import MilestoneConfig, StrikeConfig
 from src.strike.forecast import forecast
+from src.strike.insight import insight
 from src.strike.map import Sector
 from src.strike.report import report_lines
 from src.strike.resolution import StrikeReport
@@ -164,6 +165,20 @@ class StrikeScene(Scene):
         tier = self.run_result.tier
         return forecast(self.state.tactical_map, self.config, target, tier).to_dict()
 
+    def _insight(self) -> dict[str, Any] | None:
+        sector_id = self._explained_id()
+        if self.run_result is None or sector_id is None or self.phase is Phase.REPORT:
+            return None
+        target = self.state.tactical_map.sector(sector_id)
+        return insight(self.state.tactical_map, self.config, target, self.run_result).to_dict()
+
+    def select(self, sector_id: str) -> None:
+        """Moves the cursor to a sector picked on the map (by mouse)."""
+        if self.phase is not Phase.SELECT:
+            return
+        if sector_id in {sector.id for sector in self._selectable()}:
+            self.cursor_id = sector_id
+
     def _forecast(self) -> dict[str, float]:
         if self.run_result is None:
             return {}
@@ -230,6 +245,7 @@ class StrikeScene(Scene):
             },
             "forecast": self._forecast(),
             "explanation": self._explanation(),
+            "insight": self._insight(),
             "legend": list(texts.FORECAST_LEGEND),
             "report": self._report_snapshot(labels),
             "milestones": [asdict(milestone) for milestone in self.new_milestones],

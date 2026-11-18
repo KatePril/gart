@@ -83,7 +83,7 @@ def breakdown(
     return lines
 
 
-def _chance_without(
+def chance_without(
     tactical_map: TacticalMap, config: StrikeConfig, target: Sector, tier: int, removed: Sector
 ) -> float:
     removed.destroyed = True
@@ -106,7 +106,7 @@ def best_support_target(
             continue
         if config.types[sector.type].trait not in SUPPORT_TRAITS:
             continue
-        lower = _chance_without(tactical_map, config, target, tier, sector)
+        lower = chance_without(tactical_map, config, target, tier, sector)
         if lower < chance and (best is None or lower < best[0]):
             best = (lower, sector)
     return best
