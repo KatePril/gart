@@ -90,11 +90,12 @@ function shield(ctx, r) {
 }
 
 // `tilt` in -1..1 leans the carrier along its lateral speed.
-export function drawCarrier(ctx, { tier, x, y, r, tilt = 0, dead, invulnerable, now }) {
+// `angle` (radians) overrides the tilt, e.g. to point along a flight path.
+export function drawCarrier(ctx, { tier, x, y, r, tilt = 0, angle, dead, invulnerable, now }) {
   const parts = TIERS[Math.max(0, Math.min(tier, TIERS.length - 1))];
   ctx.save();
   ctx.translate(x, y);
-  ctx.rotate(-tilt * 0.35);
+  ctx.rotate(angle ?? -tilt * 0.35);
   if (invulnerable && Math.floor(now / 100) % 2) ctx.globalAlpha = 0.45;
   parts.forEach((part) => part(ctx, r, now));
   ctx.globalAlpha = 1;

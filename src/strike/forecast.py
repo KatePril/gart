@@ -3,6 +3,7 @@ from typing import Any
 
 from src.strike import interception, texts
 from src.strike.config import StrikeConfig, Trait
+from src.strike.flight import Cell
 from src.strike.map import Sector, TacticalMap
 
 
@@ -17,12 +18,14 @@ class Forecast:
     chance: float
     lines: tuple[str, ...]
     covering_ids: tuple[str, ...]  # air defense sectors that add to the chance
+    path: tuple[Cell, ...] = ()  # cells from the launch point to the target
     tip: str | None = None
     tip_id: str | None = None  # sector the tip suggests to destroy first
 
     def to_dict(self) -> dict[str, Any]:
         return {
             "chance": self.chance,
+            "path": [list(cell) for cell in self.path],
             "lines": list(self.lines),
             "covering_ids": list(self.covering_ids),
             "tip": self.tip,
@@ -31,30 +34,31 @@ class Forecast:
 
 
 def covering(tactical_map: TacticalMap, config: StrikeConfig, target: Sector) -> list[Sector]:
-    if interception.command_lost(tactical_map, config):
-        return []  # air defense is off without the command center
-    radius = config.interception.coverage_radius
-    return [
-        sector
-        for sector in tactical_map.sectors
-        if not sector.destroyed
-        and config.types[sector.type].trait is Trait.AIR_COVER
-        and tactical_map.cheb(sector, target) <= radius
-    ]
+    return interception.covering(tactical_map, config, target)
+
+
+def _group_line(
+    tactical_map: TacticalMap, config: StrikeConfig, template: str, sectors: list[Sector]
+) -> str:
+    per_unit = config.interception.coverage_per_air_defense
+    value = sum(per_unit * interception.power_factor(tactical_map, config, s) for s in sectors)
+    return template.format(count=len(sectors), value=_percent(value))
 
 
 def _air_defense_lines(
-    tactical_map: TacticalMap, config: StrikeConfig, sectors: list[Sector]
+    tactical_map: TacticalMap, config: StrikeConfig, target: Sector, sectors: list[Sector]
 ) -> list[str]:
-    per_unit = config.interception.coverage_per_air_defense
-    powered = [s for s in sectors if interception.power_factor(tactical_map, config, s) == 1.0]
+    radius = config.interception.coverage_radius
+    near = [s for s in sectors if tactical_map.cheb(s, target) <= radius]
+    along = [s for s in sectors if s not in near]
     lines = []
-    if powered:
-        lines.append(texts.FORECAST_POWERED.format(count=len(powered), each=_percent(per_unit)))
-    unpowered = len(sectors) - len(powered)
+    if near:
+        lines.append(_group_line(tactical_map, config, texts.FORECAST_NEAR, near))
+    if along:
+        lines.append(_group_line(tactical_map, config, texts.FORECAST_PATH, along))
+    unpowered = [s for s in sectors if interception.power_factor(tactical_map, config, s) < 1.0]
     if unpowered:
-        each = per_unit * config.interception.unpowered_factor
-        lines.append(texts.FORECAST_UNPOWERED.format(count=unpowered, each=_percent(each)))
+        lines.append(texts.FORECAST_UNPOWERED.format(count=len(unpowered)))
     return lines
 
 
@@ -67,7 +71,7 @@ def breakdown(
     if interception.command_lost(tactical_map, config):
         lines.append(texts.FORECAST_COMMAND_LOST)
     elif nearby:
-        lines += _air_defense_lines(tactical_map, config, nearby)
+        lines += _air_defense_lines(tactical_map, config, target, nearby)
     else:
         lines.append(texts.FORECAST_NO_AIR_DEFENSE)
     bonus = config.types[target.type].interception_bonus
@@ -79,7 +83,7 @@ def breakdown(
     return lines
 
 
-def _chance_without(
+def chance_without(
     tactical_map: TacticalMap, config: StrikeConfig, target: Sector, tier: int, removed: Sector
 ) -> float:
     removed.destroyed = True
@@ -102,7 +106,7 @@ def best_support_target(
             continue
         if config.types[sector.type].trait not in SUPPORT_TRAITS:
             continue
-        lower = _chance_without(tactical_map, config, target, tier, sector)
+        lower = chance_without(tactical_map, config, target, tier, sector)
         if lower < chance and (best is None or lower < best[0]):
             best = (lower, sector)
     return best
@@ -130,6 +134,7 @@ def forecast(
         chance=chance,
         lines=tuple(lines),
         covering_ids=tuple(s.id for s in covering(tactical_map, config, target)),
+        path=tuple(interception.safest_path(tactical_map, config, target)),
         tip=tip[0] if tip else None,
         tip_id=tip[1] if tip else None,
     )

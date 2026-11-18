@@ -4,8 +4,9 @@ import { setupInput } from './input.js';
 import { readSave, writeSave } from './save.js';
 import { drawCarrier } from './art/carrier.js';
 import { BANDS } from './art/palette.js';
-import { CELL_H, CELL_W, drawSectorMap, riskColor } from './art/map.js';
+import { MAP_H, MAP_W, drawSectorMap, regionAt, riskColor } from './art/map.js';
 import { drawGate, drawNetDrag, drawObstacle, drawStar } from './art/shaft.js';
+import { drawStrikeShow, landed, showLength } from './art/strikefx.js';
 
 const ctx = setupCanvas(document.getElementById('game'));
 const hud = createHud(ctx);
@@ -14,6 +15,8 @@ const FOCUS_Y = HEIGHT * 0.35; // screen row where the camera focus depth is dra
 const CONNECTING = 'Підключення...'; // shown before the server sends any text
 
 let state = { scene: null };
+let regions = null; // map region shapes, loaded once
+fetch('/api/regions').then((r) => r.json()).then((data) => { regions = data; });
 const socket = new WebSocket(`ws://${location.host}/ws`);
 socket.addEventListener('open', () => {
   socket.send(JSON.stringify({ type: 'load', state: readSave() }));
@@ -23,8 +26,82 @@ socket.addEventListener('message', (e) => {
   if (state.save) writeSave(state.save);
 });
 
-setupInput((msg) => {
+let show = null; // the strike replay being played: {key, start}
+
+function playing() {
+  return show !== null && performance.now() - show.start < showLength();
+}
+
+// Space or a click during the replay skips it instead of leaving the report.
+function isSkip(msg) {
+  return msg.type === 'fire' || (msg.type === 'key_down' && msg.code === 'Space');
+}
+
+function send(msg) {
+  if (playing() && isSkip(msg)) {
+    show.start = -Infinity;
+    return;
+  }
   if (socket.readyState === WebSocket.OPEN) socket.send(JSON.stringify(msg));
+}
+
+// Milliseconds into the replay of the current report, or null when nothing plays.
+function replayTime(s, now) {
+  if (s.phase !== 'report' || !s.report?.flight) {
+    show = null;
+    return null;
+  }
+  const key = s.campaign.stats.strikes;
+  if (!show || show.key !== key) show = { key, start: now };
+  const elapsed = now - show.start;
+  return elapsed < showLength() ? elapsed : null;
+}
+
+// What the map shows during the replay: the sectors and craters from before the blast.
+function replayView(s, elapsed) {
+  const flight = s.report.flight;
+  if (elapsed === null || landed(flight, elapsed)) {
+    return { sectors: s.campaign.sectors, craters: s.campaign.craters };
+  }
+  const before = Object.fromEntries(flight.sectors_before.map((item) => [item.id, item]));
+  const sectors = s.campaign.sectors.map((sector) => ({ ...sector, ...before[sector.id] }));
+  const craters = flight.intercepted ? s.campaign.craters : s.campaign.craters.slice(0, -1);
+  return { sectors, craters };
+}
+
+function replayOverlay(s, elapsed, now) {
+  const flight = s.report.flight;
+  return (project, centers) => drawStrikeShow(ctx, {
+    origin: project(flight.origin),
+    impact: project(flight.impact),
+    shooters: flight.shooters.map((id) => centers[id]).filter(Boolean),
+    intercepted: flight.intercepted,
+  }, elapsed, s.projectile.tier, now);
+}
+
+setupInput(send);
+
+const STRIKE_MAP = { x: 24, y: 76 };
+
+// Mouse on the strike screen: pick a region, press the fire button, or click to stop the aim.
+function onStrikeClick(point) {
+  const [px, py] = point;
+  const b = FIRE_BUTTON;
+  if (state.phase !== 'select') {
+    send({ type: 'fire' });
+  } else if (px >= b.x && px <= b.x + b.w && py >= b.y && py <= b.y + b.h) {
+    send({ type: 'fire' });
+  } else {
+    const id = regionAt(STRIKE_MAP.x, STRIKE_MAP.y, regions, point);
+    if (id) send({ type: 'select', sector_id: id });
+  }
+}
+
+const canvas = document.getElementById('game');
+canvas.addEventListener('click', (e) => {
+  const rect = canvas.getBoundingClientRect();
+  const point = [(e.clientX - rect.left) * (WIDTH / rect.width), (e.clientY - rect.top) * (HEIGHT / rect.height)];
+  if (state.scene === 'strike') onStrikeClick(point);
 });
 
 function text(str, x, y, size = 24, color = '#9fb3c8', align = 'left') {
@@ -145,9 +222,13 @@ function drawHub(s) {
   const shown = (value) => (typeof value === 'number' ? Number(value.toFixed(1)) : value);
   text(`${c.destruction}: ${shown(s.campaign.destruction)}%`, 24, 40, 28, '#e8b04a');
 
-  drawSectorMap(ctx, 24, 64, { sectors: s.campaign.sectors, labels: s.labels, grid: s.grid });
+  drawSectorMap(ctx, 24, 64, regions, {
+    sectors: s.campaign.sectors,
+    craters: s.campaign.craters,
+    labels: s.labels,
+  });
 
-  const infoX = 24 + s.grid.cols * CELL_W + 40;
+  const infoX = 24 + MAP_W + 40;
   const lines = [
     `${c.attempts}: ${stats.attempts}`,
     `${c.strikes}: ${stats.strikes}`,
@@ -244,8 +325,13 @@ function drawStrike(s) {
     '#e8b04a',
   );
 
-  drawSectorMap(ctx, 24, 76, {
-    sectors: s.campaign.sectors,
+  const now = performance.now();
+  const elapsed = replayTime(s, now);
+  const view = s.report ? replayView(s, elapsed) : s.campaign;
+  drawSectorMap(ctx, STRIKE_MAP.x, STRIKE_MAP.y, regions, {
+    sectors: view.sectors,
+    craters: view.craters,
+    overlay: elapsed === null ? null : replayOverlay(s, elapsed, now),
     labels: s.labels,
     grid: s.grid,
     forecast: s.forecast,
@@ -254,25 +340,32 @@ function drawStrike(s) {
     slider: s.slider,
     coveringIds: s.explanation?.covering_ids,
     tipId: s.explanation?.tip_id,
-  }, performance.now());
-  if (s.explanation) drawExplanation(s, 24 + s.grid.cols * CELL_W + 24, 96);
+    path: s.explanation?.path,
+    aim: elapsed === null ? s.aim : { mark: s.aim.mark },
+  }, now);
+  if (s.insight && s.explanation) drawTargetPanel(s);
 
-  const infoY = 76 + s.grid.rows * CELL_H + 30;
-  if (s.cursor_id) text(`${c.cursor}: ${name(s.cursor_id)}`, 24, infoY, 22);
+  const infoY = 76 + MAP_H + 30;
+  if (s.phase === 'select') drawLegend(s, infoY - 8);
   if (s.target_id) text(`${c.target}: ${name(s.target_id)}`, 24, infoY + 32, 22);
   if (s.phase === 'aim_x' || s.phase === 'aim_y') {
     text(`${c.slider_x}: ${sliderBar(s.slider.x)}`, 24, infoY + 64, 22);
     text(`${c.slider_y}: ${sliderBar(s.slider.y)}`, 24, infoY + 96, 22);
   }
+  if (elapsed !== null) {
+    text(c.skip, 24, HEIGHT - 30, 22);
+    return;
+  }
   if (s.report) {
-    text(`${c.impact}: ${name(s.report.impact_id)}`, 24, infoY + 64, 22, '#e0524a');
+    const accuracy = Math.round((s.aim.accuracy ?? 1) * 100);
+    text(`${c.impact}: ${name(s.report.impact_id)}   ${c.accuracy}: ${accuracy}%`, 24, infoY + 64, 22, '#e0524a');
     if (s.report.chance !== null) {
       const percent = Math.round(s.report.chance * 100);
       const result = s.report.intercepted ? c.intercepted : c.not_intercepted;
       text(`${c.intercept_chance}: ${percent}%   ${result}`, 24, infoY + 96, 22, '#e8b04a');
     }
     const linesY = infoY + 130;
-    drawReport(s.report, c, name, shown, 24 + s.grid.cols * CELL_W + 40, linesY - 16 - 4);
+    drawReport(s.report, c, name, shown, 24 + MAP_W + 40, linesY - 16 - 4);
     drawReportLines(s.report.lines, 24, linesY, HEIGHT - 30 - 22 - 4);
   }
   text(s.hint, 24, HEIGHT - 30, 22);
@@ -289,25 +382,54 @@ function wrap(str, width) {
   return lines;
 }
 
-const EXPLAIN_WIDTH = 30; // characters per line in the panel right of the map
+const PANEL_WIDTH = 32; // characters per line in the target panel right of the map
+const PANEL_X = 24 + MAP_W + 20;
+const FIRE_BUTTON = { x: PANEL_X, y: HEIGHT - 120, w: 300, h: 44 };
 
-function drawExplanation(s, x, y) {
-  const e = s.explanation;
+// Writes wrapped lines downwards from `y` and returns the next free line.
+function writer(x, y) {
   let line = y;
-  const write = (str, color, size = 16) => {
-    for (const part of wrap(str, EXPLAIN_WIDTH)) {
+  const write = (str, color, size = 15) => {
+    for (const part of wrap(str, PANEL_WIDTH)) {
       text(part, x, line, size, color);
-      line += size + 6;
+      line += size + 5;
     }
   };
-  write(s.captions.explain_title, '#e8b04a', 18);
-  e.lines.forEach((entry, i) => write(entry, i === e.lines.length - 1 ? riskColor(e.chance) : '#9fb3c8'));
-  if (e.tip) {
-    line += 6;
-    write(e.tip, '#5fe0a0');
-  }
-  line += 10;
-  s.legend.forEach((entry) => write(entry, '#4d6480', 14));
+  return { write, gap: (px) => { line += px; } };
+}
+
+function drawTargetPanel(s) {
+  const info = s.insight;
+  const e = s.explanation;
+  const c = s.captions;
+  const { write, gap } = writer(PANEL_X, 96);
+  write(info.title, '#e8b04a', 22);
+  info.facts.forEach((fact) => write(fact, '#9fb3c8'));
+  gap(8);
+  write(c.insight_strike, '#e8b04a', 16);
+  info.strike.forEach((line) => write(line, '#9fb3c8'));
+  gap(8);
+  write(c.insight_destroy, '#e8b04a', 16);
+  write(info.destroy, '#5fe0a0');
+  gap(8);
+  write(c.explain_title, '#e8b04a', 16);
+  e.lines.forEach((line, i) => write(line, i === e.lines.length - 1 ? riskColor(e.chance) : '#9fb3c8'));
+  if (e.tip) write(e.tip, '#5fe0a0');
+  if (s.phase === 'select') drawFireButton(c.fire);
+}
+
+function drawFireButton(label) {
+  const b = FIRE_BUTTON;
+  ctx.fillStyle = '#3a1c18';
+  ctx.fillRect(b.x, b.y, b.w, b.h);
+  ctx.strokeStyle = '#e0524a';
+  ctx.lineWidth = 2;
+  ctx.strokeRect(b.x, b.y, b.w, b.h);
+  text(label, b.x + b.w / 2, b.y + 30, 22, '#e0524a', 'center');
+}
+
+function drawLegend(s, y) {
+  s.legend.forEach((line, i) => text(line, 24, y + i * 18, 13, '#4d6480'));
 }
 
 function drawGatePrompt(p) {

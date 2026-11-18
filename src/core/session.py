@@ -9,7 +9,7 @@ from src.campaign.save import SaveTracker, restore
 from src.campaign.scene import SEED_LIMIT, HubScene
 from src.campaign.state import CampaignState
 from src.core.configs import ConfigLoader
-from src.core.input import InputState
+from src.core.input import Action, InputState
 from src.core.loop import PHYSICS_STEP, FixedStepLoop
 from src.core.scenes import Scene, SceneManager
 from src.fall.scene import FallScene
@@ -61,11 +61,14 @@ class GameSession:
         master = random.Random(seed)
         hub_rng = random.Random(master.randrange(SEED_LIMIT))
         interception_rng = random.Random(master.randrange(SEED_LIMIT))
+        mark_rng = random.Random(master.randrange(SEED_LIMIT))
         self.config = StrikeConfig.from_dict(configs.load("sectors.json"))
         self.campaign = CampaignState.new(self.config)
         self.saves = SaveTracker()
         self.hub = HubScene(configs=configs, state=self.campaign, rng=hub_rng)
-        self.strike = StrikeScene(configs=configs, state=self.campaign, rng=interception_rng)
+        self.strike = StrikeScene(
+            configs=configs, state=self.campaign, rng=interception_rng, mark_rng=mark_rng
+        )
         self.menu = MenuScene(configs=configs, state=self.campaign)
         self.scenes.register(self.menu)
         self.scenes.register(self.hub)
@@ -97,6 +100,15 @@ class GameSession:
             self.input.release_all()
         elif kind == "load":
             self.load_campaign(message.get("state"))
+        elif kind == "fire":
+            self.input.press(Action.CONFIRM)
+        elif kind == "select":
+            self._select(message.get("sector_id"))
+
+    def _select(self, sector_id: Any) -> None:
+        select = getattr(self.scenes.current, "select", None)
+        if select is not None and isinstance(sector_id, str):
+            select(sector_id)
 
     def load_campaign(self, data: Any) -> None:
         if self.saves.ready:

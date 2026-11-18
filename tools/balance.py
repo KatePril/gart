@@ -17,9 +17,10 @@ from src.fall.gates import GateConfig
 from src.fall.progress import ProgressConfig, RunProgress
 from src.fall.run_result import RunResult
 from src.strike import interception
-from src.strike.aiming import impact_cell
+from src.strike.aim import accuracy, aim_bounds, impact_point, place_mark
 from src.strike.config import StrikeConfig
 from src.strike.map import Sector
+from src.strike.regions import region_at, regions_for
 from src.strike.resolution import resolve_strike
 
 STEP_METERS = 10.0  # resolution of the fall model
@@ -129,21 +130,37 @@ def choose_target(state: CampaignState, game: Game, tier: int) -> Sector:
 
     def score(sector: Sector) -> float:
         chance = interception.chance(state.tactical_map, game.strike, sector, tier)
-        return (1 - chance) * game.strike.types[sector.type].weight
+        return (1 - chance) * sector.max_hp
 
     return max(alive, key=score)
 
 
-def aim(rng: random.Random, player: Player) -> float:
-    return min(1.0, max(0.0, rng.gauss(0.5, player.aim_spread)))
+def aim(rng: random.Random, player: Player, wanted: float = 0.5) -> float:
+    """Where the player stops a slider when trying to hit `wanted` (0..1 of its sweep)."""
+    return min(1.0, max(0.0, rng.gauss(wanted, player.aim_spread)))
+
+
+def _share(value: float, span: tuple[float, float]) -> float:
+    low, high = span
+    return (value - low) / (high - low) if high > low else 0.5
 
 
 def strike(rng: random.Random, game: Game, state: CampaignState, run: RunResult, player: Player):
     target = choose_target(state, game, run.tier)
-    grid, aiming = game.strike.grid, game.strike.aiming
-    cell = impact_cell(target, aim(rng, player), aim(rng, player), grid, aiming)
-    impact = state.tactical_map.at(*cell)
-    report = resolve_strike(state.tactical_map, target.id, impact.id, run, game.strike, rng)
+    tactical_map = state.tactical_map
+    regions = regions_for(tactical_map)
+    region = regions[target.id]
+    mark = place_mark(region, rng)
+    window = game.strike.aiming.window_cells
+    bounds = aim_bounds(region, window, tactical_map.cols, tactical_map.rows)
+    point = impact_point(
+        bounds,
+        aim(rng, player, _share(mark[0], bounds[0])),
+        aim(rng, player, _share(mark[1], bounds[1])),
+    )
+    impact_id = region_at(regions, point) or target.id
+    aimed = replace(run, power=run.power * accuracy(region, mark, point))
+    report = resolve_strike(tactical_map, target.id, impact_id, aimed, game.strike, rng)
     state.update_destruction(report.destruction_after)
     state.apply_milestones(game.strike.milestones)
     state.record_strike(run.depth, run.stars)

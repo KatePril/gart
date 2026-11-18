@@ -22,7 +22,6 @@ class Trait(StrEnum):
 class SectorTypeConfig:
     label: str
     hp: float
-    weight: float
     armor: float
     interception_bonus: float
     trait: Trait
@@ -314,7 +313,6 @@ def _parse_type(name: str, block: Any) -> SectorTypeConfig:
     return SectorTypeConfig(
         label=label,
         hp=_positive(block, "hp", path),
-        weight=_positive(block, "weight", path),
         armor=_fraction(block, "armor", path),
         interception_bonus=_non_negative(block, "interception_bonus", path),
         trait=trait,

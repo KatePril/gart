@@ -10,6 +10,7 @@ from src.core.input import Action
 from src.core.scenes import Scene, SceneManager
 from src.core.session import GameSession
 from src.strike import interception, texts
+from src.strike.regions import regions_for
 from src.strike.scene import RUN_RESULT_KEYS, RunResultError, StrikeScene
 from tests.fall.test_run_flow import STEP, fly_to_gate, start_fall
 
@@ -144,8 +145,11 @@ def test_confirm_sets_target_and_enters_aim_x():
     snap = scene.snapshot()
     assert snap["phase"] == "aim_x"
     assert snap["target_id"] == "x1y0"
-    assert snap["slider"]["window_x"] == [0.5, 2.5]
-    assert snap["slider"]["window_y"] == [0.0, 1.5]
+    polygon = regions_for(scene.state.tactical_map)["x1y0"].polygon
+    xs, ys = [x for x, _ in polygon], [y for _, y in polygon]
+    assert snap["slider"]["window_x"] == pytest.approx([min(xs) - 0.5, max(xs) + 0.5])
+    assert snap["slider"]["window_y"] == pytest.approx([0.0, max(ys) + 0.5])  # top edge clamps
+    assert snap["aim"]["mark"] is not None and snap["aim"]["accuracy"] is None
 
 
 def test_cursor_key_in_same_tick_as_confirm_uses_new_cursor():
@@ -597,9 +601,11 @@ def test_report_is_the_structured_strike_report():
         "destruction_before",
         "destruction_after",
         "lines",
+        "flight",
     }
     assert report["intercepted"] is False
-    assert report["direct_damage"] == 300.0 * scene.config.damage.damage_per_power
+    expected = 300.0 * scene.config.damage.damage_per_power * scene.accuracy
+    assert report["direct_damage"] == pytest.approx(expected)
     json.dumps(report)
 
 

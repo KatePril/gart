@@ -5,6 +5,7 @@ from src.strike.config import DEFAULT_MODE, MilestoneConfig, StrikeConfig
 from src.strike.map import Sector, TacticalMap, destruction_percent
 
 MAX_DESTRUCTION = 100.0
+MAX_CRATERS = 80
 
 
 class CampaignStateError(ValueError):
@@ -121,6 +122,18 @@ def _journal_from_dict(data: Any) -> list[str]:
     return list(items)
 
 
+def _craters_from_dict(data: Any) -> list[dict[str, float]]:
+    if "craters" not in data:
+        return []  # saves made before craters existed
+    craters = []
+    for index, item in enumerate(_typed(data, "craters", "", list)):
+        path = f"craters[{index}]"
+        crater = {key: float(_number(item, key, path)) for key in ("x", "y", "r")}
+        _non_negative(crater["r"], "r", path)
+        craters.append(crater)
+    return craters
+
+
 def _check_unique(sectors: list[Sector]) -> None:
     ids: set[str] = set()
     positions: set[tuple[int, int]] = set()
@@ -155,6 +168,7 @@ class CampaignState:
     milestones_reached: list[float] = field(default_factory=list)
     mode: str = DEFAULT_MODE
     journal_seen: list[str] = field(default_factory=list)
+    craters: list[dict[str, float]] = field(default_factory=list)  # x, y, r in cell units
 
     @classmethod
     def new(cls, config: StrikeConfig) -> "CampaignState":
@@ -177,6 +191,7 @@ class CampaignState:
         reached = _milestones_from_dict(_typed(data, "milestones_reached", "", list))
         mode = _mode_from_dict(data, config)
         journal_seen = _journal_from_dict(data)
+        craters = _craters_from_dict(data)
         if max_lives < 1:
             raise CampaignStateError("max_lives: must be at least 1")
         if tier_max < 0:
@@ -207,6 +222,7 @@ class CampaignState:
             milestones_reached=reached,
             mode=mode,
             journal_seen=journal_seen,
+            craters=craters,
         )
 
     def __eq__(self, other: object) -> bool:
@@ -259,6 +275,10 @@ class CampaignState:
         index = names.index(self.mode) if self.mode in names else -1
         self.mode = names[(index + 1) % len(names)]
 
+    def add_crater(self, x: float, y: float, r: float) -> None:
+        self.craters.append({"x": x, "y": y, "r": r})
+        del self.craters[:-MAX_CRATERS]  # the oldest craters fade first
+
     def mark_seen(self, entry_id: str) -> None:
         if entry_id not in self.journal_seen:
             self.journal_seen.append(entry_id)
@@ -298,4 +318,5 @@ class CampaignState:
             "milestones_reached": list(self.milestones_reached),
             "mode": self.mode,
             "journal_seen": list(self.journal_seen),
+            "craters": [dict(crater) for crater in self.craters],
         }

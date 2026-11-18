@@ -1,8 +1,8 @@
 from types import MappingProxyType
 
-HINT_SELECT = "A/D: обрати ціль, Пробіл: підтвердити"
-HINT_AIM_X = "Пробіл: зупинити приціл по горизонталі"
-HINT_AIM_Y = "Пробіл: зупинити приціл по вертикалі"
+HINT_SELECT = "Клік або A/D: обрати ціль · ВИСТРІЛ або Пробіл: підтвердити"
+HINT_AIM_X = "Влучте в жовту мітку · Клік або Пробіл: зупинити приціл по горизонталі"
+HINT_AIM_Y = "Клік або Пробіл: зупинити приціл по вертикалі"
 HINT_REPORT = "Пробіл: повернутися до штабу"
 
 HINTS = MappingProxyType(
@@ -37,6 +37,11 @@ STRIKE_CAPTIONS = MappingProxyType(
         "source_splash": "осколки",
         "source_explosion": "вибух",
         "explain_title": "Чому такий шанс перехоплення",
+        "insight_strike": "Якщо снаряд долетить",
+        "insight_destroy": "Що дасть знищення цілі",
+        "fire": "ВИСТРІЛ",
+        "accuracy": "Точність",
+        "skip": "Пробіл або клік: пропустити",
     }
 )
 
@@ -54,12 +59,14 @@ REPORT_NO_TARGETS = "Усі сектори вже знищено, удару н�
 FORECAST_LEGEND = (
     "% на секторі — шанс, що ППО зіб'є снаряд",
     "Генератори живлять ППО: без живлення ППО вдвічі слабша",
-    "Сині мітки — ППО, що прикриває ціль; пунктир — що знищити спершу",
+    "Лінія — шлях снаряда від найближчої точки; сині мітки — ППО, що його обстрілює",
+    "Пунктир — що знищити спершу",
 )
 FORECAST_BASE = "База: +{value}"
-FORECAST_POWERED = "ППО поруч: {count} × {each}"
-FORECAST_UNPOWERED = "ППО без живлення: {count} × {each}"
-FORECAST_NO_AIR_DEFENSE = "Поруч немає ППО"
+FORECAST_NEAR = "ППО біля цілі: {count} → +{value}"
+FORECAST_PATH = "ППО на шляху: {count} → +{value}"
+FORECAST_UNPOWERED = "з них без живлення: {count} (вдвічі слабші)"
+FORECAST_NO_AIR_DEFENSE = "На шляху й біля цілі немає ППО"
 FORECAST_TARGET_BONUS = "Захист цілі: +{value}"
 FORECAST_TIER = "Рівень снаряда T{tier}: −{value}"
 FORECAST_TOTAL = "Разом: {value}% (від 0 до 80%)"
@@ -73,5 +80,22 @@ TRAIT_EFFECTS = MappingProxyType(
         "air_cover_lost": "Прикриття від ППО втрачено",
         "command_lost": "Керування втрачено",
         "destroyed": "Без додаткових наслідків",
+    }
+)
+
+INSIGHT_HP = "HP: {hp} / {max_hp}"
+INSIGHT_ARMOR = "Броня: {armor}% (гасить осколки й вибухи)"
+INSIGHT_DAMAGE = "Шкода цілі: {damage}"
+INSIGHT_KILLS = "Ціль буде знищена"
+INSIGHT_SURVIVES = "Ціль вистоїть: залишиться {hp} HP"
+INSIGHT_CHAIN = "Також буде знищено: {names}"
+INSIGHT_GAIN = "Руйнування: +{gain}%"
+INSIGHT_EFFECTS = MappingProxyType(
+    {
+        "air_cover": "Зникне прикриття ППО: шанс перехоплення впаде для {count} секторів",
+        "power_supply": "Знеструмить ППО: {count} (стануть вдвічі слабші)",
+        "explosion": "Вибух складу: {damage} шкоди сусіднім секторам",
+        "command": "ППО по всій карті перестане працювати",
+        "none": "Особливих наслідків немає",
     }
 )
