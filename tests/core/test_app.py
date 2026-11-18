@@ -15,3 +15,8 @@ def test_index_served():
     response = client.get("/")
     assert response.status_code == 200
     assert "Гарт" in response.text
+
+
+def test_game_files_are_revalidated_on_every_load():
+    for path in ("/", "/js/main.js", "/style.css"):
+        assert client.get(path).headers["cache-control"] == "no-cache"
