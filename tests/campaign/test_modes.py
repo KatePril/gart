@@ -114,6 +114,7 @@ def test_hub_launches_fall_with_mode_params(config):
     state.mode = "hardcore"
     manager, _ = build(state=state)
     assert manager.snapshot()["mode_label"] == "Хардкор"
+    assert manager.snapshot()["lives"] == 1
     press(manager, Action.CONFIRM)
     fall = manager.current
     assert (fall.max_lives, fall.xp_multiplier, fall.mode) == (1, 1.5, "hardcore")

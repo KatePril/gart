@@ -142,6 +142,7 @@ def test_snapshot_contents():
         "grid",
         "labels",
         "mode_label",
+        "lives",
         "captions",
         "hint",
     }

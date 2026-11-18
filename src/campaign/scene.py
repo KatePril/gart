@@ -47,6 +47,7 @@ class HubScene(Scene):
             "grid": {"cols": self.state.tactical_map.cols, "rows": self.state.tactical_map.rows},
             "labels": {name: kind.label for name, kind in self.config.types.items()},
             "mode_label": self.config.modes[self.state.mode].label,
+            "lives": self.state.fall_params(self.config)["max_lives"],
             "captions": dict(texts.HUB_CAPTIONS),
             "hint": texts.HUB_HINT_COMPLETE if complete else texts.HUB_HINT_LAUNCH,
         }

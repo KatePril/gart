@@ -135,7 +135,7 @@ function drawHub(s) {
     `${c.max_depth}: ${shown(stats.max_depth)}`,
     `${c.total_stars}: ${stats.total_stars}`,
     `${c.tier_max}: ${s.campaign.tier_max}`,
-    `${c.max_lives}: ${s.campaign.max_lives}`,
+    `${c.max_lives}: ${s.lives}`,
     `${c.mod_unlocked}: ${s.campaign.mod_unlocked ? '+' : '-'}`,
     `${c.mode}: ${s.mode_label}`,
   ];
