@@ -4,6 +4,8 @@ from enum import StrEnum
 class Action(StrEnum):
     LEFT = "left"
     RIGHT = "right"
+    UP = "up"
+    DOWN = "down"
     PAUSE = "pause"
     MOD = "mod"
     TELEMETRY = "telemetry"
@@ -15,6 +17,10 @@ KEY_BINDINGS: dict[str, Action] = {
     "ArrowLeft": Action.LEFT,
     "KeyD": Action.RIGHT,
     "ArrowRight": Action.RIGHT,
+    "KeyW": Action.UP,
+    "ArrowUp": Action.UP,
+    "KeyS": Action.DOWN,
+    "ArrowDown": Action.DOWN,
     "Escape": Action.PAUSE,
     "KeyE": Action.MOD,
     "Tab": Action.TELEMETRY,
