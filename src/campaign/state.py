@@ -1,7 +1,7 @@
 from dataclasses import dataclass, field
 from typing import Any
 
-from src.strike.config import StrikeConfig
+from src.strike.config import MilestoneConfig, StrikeConfig
 from src.strike.map import Sector, TacticalMap, destruction_percent
 
 MAX_DESTRUCTION = 100.0
@@ -93,6 +93,15 @@ def _sector_from_dict(data: Any, index: int) -> Sector:
     return Sector(sector_id, sector_type, hp, max_hp, destroyed, x, y)
 
 
+def _milestones_from_dict(items: list[Any]) -> list[float]:
+    for index, value in enumerate(items):
+        if isinstance(value, bool) or not isinstance(value, int | float):
+            raise CampaignStateError(f"milestones_reached[{index}]: expected a number")
+    if items != sorted(set(items)):
+        raise CampaignStateError("milestones_reached: must be strictly increasing")
+    return [float(value) for value in items]
+
+
 def _check_unique(sectors: list[Sector]) -> None:
     ids: set[str] = set()
     positions: set[tuple[int, int]] = set()
@@ -124,6 +133,7 @@ class CampaignState:
     max_lives: int
     mod_unlocked: bool
     stats: CampaignStats = field(default_factory=CampaignStats)
+    milestones_reached: list[float] = field(default_factory=list)
 
     @classmethod
     def new(cls, config: StrikeConfig) -> "CampaignState":
@@ -143,6 +153,9 @@ class CampaignState:
         max_lives = _typed(data, "max_lives", "", int)
         mod_unlocked = _typed(data, "mod_unlocked", "", bool)
         stats = CampaignStats.from_dict(_field(data, "stats", ""))
+        reached = _milestones_from_dict(_typed(data, "milestones_reached", "", list))
+        if reached and reached[-1] > destruction:
+            raise CampaignStateError("milestones_reached: must not exceed destruction")
         if max_lives < 1:
             raise CampaignStateError("max_lives: must be at least 1")
         if tier_max < 0:
@@ -158,6 +171,9 @@ class CampaignState:
                     raise CampaignStateError(f"sectors[{index}].type: unknown type")
             if abs(destruction - destruction_percent(tactical_map, config.types)) > 1e-6:
                 raise CampaignStateError("destruction: inconsistent with sectors")
+            expected = [m.at for m in config.milestones if m.at <= destruction]
+            if reached != expected:
+                raise CampaignStateError("milestones_reached: inconsistent with destruction")
         return cls(
             tactical_map=tactical_map,
             destruction=float(destruction),
@@ -165,6 +181,7 @@ class CampaignState:
             max_lives=max_lives,
             mod_unlocked=mod_unlocked,
             stats=stats,
+            milestones_reached=reached,
         )
 
     def __eq__(self, other: object) -> bool:
@@ -187,6 +204,19 @@ class CampaignState:
     def update_destruction(self, value: float) -> None:
         self.destruction = min(MAX_DESTRUCTION, max(self.destruction, value))
 
+    def apply_milestones(self, milestones: tuple[MilestoneConfig, ...]) -> list[MilestoneConfig]:
+        """Grants every milestone the destruction has reached; returns the new ones."""
+        granted = []
+        for milestone in milestones:
+            if milestone.at > self.destruction or milestone.at in self.milestones_reached:
+                continue
+            self.tier_max += milestone.tier_max
+            self.max_lives += milestone.max_lives
+            self.mod_unlocked = self.mod_unlocked or milestone.unlock_mod
+            self.milestones_reached.append(milestone.at)
+            granted.append(milestone)
+        return granted
+
     def to_dict(self) -> dict[str, Any]:
         return {
             "destruction": self.destruction,
@@ -206,4 +236,5 @@ class CampaignState:
             "max_lives": self.max_lives,
             "mod_unlocked": self.mod_unlocked,
             "stats": self.stats.to_dict(),
+            "milestones_reached": list(self.milestones_reached),
         }

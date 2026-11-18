@@ -36,6 +36,14 @@ class CampaignConfig:
 
 
 @dataclass(frozen=True)
+class MilestoneConfig:
+    at: float  # destruction percent that triggers the milestone
+    tier_max: int = 0  # bonuses are added on top of the current campaign values
+    max_lives: int = 0
+    unlock_mod: bool = False
+
+
+@dataclass(frozen=True)
 class GridConfig:
     cols: int
     rows: int
@@ -74,6 +82,7 @@ class StrikeConfig:
     aiming: AimingConfig
     types: dict[str, SectorTypeConfig]
     layout: tuple[tuple[str, ...], ...]
+    milestones: tuple[MilestoneConfig, ...] = ()
 
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> "StrikeConfig":
@@ -89,6 +98,7 @@ class StrikeConfig:
             aiming=_parse_aiming(blocks["aiming"]),
             types=types,
             layout=layout,
+            milestones=_parse_milestones(data.get("milestones", [])),
         )
 
 
@@ -155,6 +165,43 @@ def _parse_campaign(block: dict[str, Any]) -> CampaignConfig:
     if not isinstance(mod_unlocked, bool):
         raise _fail("campaign.mod_unlocked", "must be a boolean")
     return CampaignConfig(tier_max, max_lives, mod_unlocked)
+
+
+def _optional_bonus(block: dict[str, Any], key: str, path: str) -> int:
+    if key not in block:
+        return 0
+    value = _integer(block, key, path)
+    if value < 0:
+        raise _fail(f"{path}.{key}", "must be at least 0")
+    return value
+
+
+def _parse_milestone(block: Any, index: int) -> MilestoneConfig:
+    path = f"milestones[{index}]"
+    if not isinstance(block, dict):
+        raise _fail(path, "must be an object")
+    at = _number(block, "at", path)
+    if not 0 < at <= 100:
+        raise _fail(f"{path}.at", "must be within (0, 100]")
+    unlock_mod = block.get("unlock_mod", False)
+    if not isinstance(unlock_mod, bool):
+        raise _fail(f"{path}.unlock_mod", "must be a boolean")
+    return MilestoneConfig(
+        at=at,
+        tier_max=_optional_bonus(block, "tier_max", path),
+        max_lives=_optional_bonus(block, "max_lives", path),
+        unlock_mod=unlock_mod,
+    )
+
+
+def _parse_milestones(items: Any) -> tuple[MilestoneConfig, ...]:
+    if not isinstance(items, list):
+        raise _fail("milestones", "must be a list")
+    milestones = tuple(_parse_milestone(item, index) for index, item in enumerate(items))
+    marks = [milestone.at for milestone in milestones]
+    if marks != sorted(set(marks)):
+        raise _fail("milestones", "must be strictly increasing by 'at'")
+    return milestones
 
 
 def _parse_grid(block: dict[str, Any]) -> GridConfig:
