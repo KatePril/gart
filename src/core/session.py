@@ -12,8 +12,8 @@ from src.core.configs import ConfigLoader
 from src.core.input import InputState
 from src.core.loop import PHYSICS_STEP, FixedStepLoop
 from src.core.scenes import Scene, SceneManager
-from src.core.stubs import MenuScene
 from src.fall.scene import FallScene
+from src.menu.scene import MenuScene
 from src.strike.config import StrikeConfig
 from src.strike.scene import StrikeScene
 
@@ -64,7 +64,7 @@ class GameSession:
         self.saves = SaveTracker()
         self.hub = HubScene(configs=configs, state=self.campaign, rng=hub_rng)
         self.strike = StrikeScene(configs=configs, state=self.campaign, rng=interception_rng)
-        self.scenes.register(MenuScene())
+        self.scenes.register(MenuScene(configs=configs, state=self.campaign))
         self.scenes.register(self.hub)
         if dev_run_result is None:
             self.scenes.register(FallScene(configs))
@@ -95,13 +95,8 @@ class GameSession:
             return  # only the first save sent by the client is accepted
         saved = restore(data, self.config)
         if saved is not None:
-            self._use_campaign(saved)
+            self.campaign.copy_from(saved)
         self.saves.start(saved)
-
-    def _use_campaign(self, campaign: CampaignState) -> None:
-        self.campaign = campaign
-        self.hub.state = campaign
-        self.strike.state = campaign
 
     def advance(self, delta_time: float) -> dict[str, Any]:
         self.loop.advance(delta_time)

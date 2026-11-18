@@ -91,6 +91,26 @@ function drawFall(s) {
   }
 }
 
+function drawMenuItems(s) {
+  s.items.forEach((item, i) => {
+    const selected = item.id === s.cursor;
+    const color = !item.enabled ? '#4d6480' : selected ? '#e8b04a' : '#9fb3c8';
+    const label = selected ? `> ${item.label}` : item.label;
+    text(label, WIDTH / 2, 300 + i * 48, 28, color, 'center');
+  });
+}
+
+function drawMenuLines(lines) {
+  lines.forEach((line, i) => text(line, WIDTH / 2, 280 + i * 40, 24, '#9fb3c8', 'center'));
+}
+
+function drawMenu(s) {
+  text(s.title, WIDTH / 2, 180, 72, '#e8b04a', 'center');
+  if (s.page === 'main') drawMenuItems(s);
+  else drawMenuLines(s.lines);
+  text(s.hint, WIDTH / 2, HEIGHT - 40, 22, '#4d6480', 'center');
+}
+
 function drawHub(s) {
   const c = s.captions;
   const stats = s.campaign.stats;
@@ -250,8 +270,7 @@ function render(now) {
   if (state.scene === 'fall') {
     drawFall(state);
   } else if (state.scene === 'menu') {
-    text(state.title, WIDTH / 2, HEIGHT / 2 - 20, 64, '#e8b04a', 'center');
-    text(state.hint, WIDTH / 2, HEIGHT / 2 + 30, 24, '#9fb3c8', 'center');
+    drawMenu(state);
   } else if (state.scene === 'hub') {
     drawHub(state);
   } else if (state.scene === 'strike') {

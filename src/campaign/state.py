@@ -1,4 +1,4 @@
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, fields
 from typing import Any
 
 from src.strike.config import DEFAULT_MODE, MilestoneConfig, StrikeConfig
@@ -200,6 +200,20 @@ class CampaignState:
         if not isinstance(other, CampaignState):
             return NotImplemented
         return self.to_dict() == other.to_dict()
+
+    @property
+    def has_progress(self) -> bool:
+        return self.stats.attempts > 0
+
+    def copy_from(self, other: "CampaignState") -> None:
+        """Takes over every field of `other`, so scenes holding this object see the change."""
+        for item in fields(self):
+            setattr(self, item.name, getattr(other, item.name))
+
+    def restart(self, config: StrikeConfig) -> None:
+        mode = self.mode
+        self.copy_from(CampaignState.new(config))
+        self.mode = mode
 
     @property
     def complete(self) -> bool:
