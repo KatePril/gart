@@ -6,7 +6,10 @@ import { drawCarrier } from './art/carrier.js';
 import { BANDS } from './art/palette.js';
 import { MAP_H, MAP_W, drawSectorMap, regionAt, riskColor } from './art/map.js';
 import { drawGate, drawNetDrag, drawObstacle, drawStar } from './art/shaft.js';
-import { drawStrikeShow, landed, showLength } from './art/strikefx.js';
+import { drawStrikeShow, impactTime, landed, showLength } from './art/strikefx.js';
+import { snapshotSounds } from './audio/events.js';
+import { play } from './audio/sfx.js';
+import { isMuted, toggleMute, unlock } from './audio/synth.js';
 
 const ctx = setupCanvas(document.getElementById('game'));
 const hud = createHud(ctx);
@@ -22,9 +25,18 @@ socket.addEventListener('open', () => {
   socket.send(JSON.stringify({ type: 'load', state: readSave() }));
 });
 socket.addEventListener('message', (e) => {
+  const before = state;
   state = JSON.parse(e.data);
   if (state.save) writeSave(state.save);
+  snapshotSounds(before, state).forEach(play);
 });
+
+const MUTED_TEXT = 'Звук вимкнено · M'; // shown before any server text is needed
+window.addEventListener('keydown', (e) => {
+  unlock();
+  if (e.code === 'KeyM' && !e.repeat) toggleMute();
+});
+window.addEventListener('pointerdown', unlock);
 
 let show = null; // the strike replay being played: {key, start}
 
@@ -52,9 +64,26 @@ function replayTime(s, now) {
     return null;
   }
   const key = s.campaign.stats.strikes;
-  if (!show || show.key !== key) show = { key, start: now };
+  if (!show || show.key !== key) {
+    show = { key, start: now, flak: now, ended: false };
+    play('launch');
+  }
   const elapsed = now - show.start;
+  replaySounds(s.report.flight, elapsed, now);
   return elapsed < showLength() ? elapsed : null;
+}
+
+const FLAK_EVERY_MS = 160;
+
+function replaySounds(flight, elapsed, now) {
+  if (show.ended) return;
+  if (elapsed >= impactTime(flight)) {
+    show.ended = true;
+    play(flight.intercepted ? 'airBurst' : 'blast');
+  } else if (flight.shooters.length && now - show.flak > FLAK_EVERY_MS) {
+    show.flak = now;
+    play('flak');
+  }
 }
 
 // What the map shows during the replay: the sectors and craters from before the blast.
@@ -111,20 +140,17 @@ function text(str, x, y, size = 24, color = '#9fb3c8', align = 'left') {
   ctx.fillText(str, x, y);
 }
 
-// Dashed line across the shaft at every checkpoint depth in view.
-function drawCheckpoints(s, toY, half, top, bottom) {
-  const step = s.checkpoint_interval;
-  const first = Math.max(step, Math.ceil(top / step) * step);
+// Every launch gate saves the run once flown past: a dashed line marks the respawn point.
+function drawCheckpoints(s, toY, half) {
   ctx.strokeStyle = '#6fb1e8';
   ctx.setLineDash([12, 8]);
-  for (let d = first; d < bottom; d += step) {
-    const y = toY(d);
+  for (const g of s.gates) {
+    const y = toY(g.y + g.h + 1);
     ctx.beginPath();
     ctx.moveTo(WIDTH / 2 - half, y);
     ctx.lineTo(WIDTH / 2 + half, y);
     ctx.stroke();
-    const label = `${s.captions.checkpoint} ${d} ${s.captions.meters}`;
-    text(label, WIDTH / 2 + half - 8, y - 8, 14, '#6fb1e8', 'right');
+    text(s.captions.checkpoint, WIDTH / 2 + half - 8, y + 16, 14, '#6fb1e8', 'right');
   }
   ctx.setLineDash([]);
 }
@@ -151,7 +177,7 @@ function drawFall(s) {
     ctx.fillRect(WIDTH / 2 - half, y, 24, 2);
     text(`${d} ${s.captions.meters}`, WIDTH / 2 - half + 32, y + 6, 14, '#4d6480');
   }
-  drawCheckpoints(s, toY, half, top, bottom);
+  drawCheckpoints(s, toY, half);
 
   const now = performance.now();
   for (const o of s.obstacles) {
@@ -467,6 +493,7 @@ function render(now) {
     text(CONNECTING, 24, 40);
   }
   if (state.pause) drawPause(state.pause);
+  if (isMuted()) text(MUTED_TEXT, WIDTH - 16, HEIGHT - 12, 14, '#4d6480', 'right');
   requestAnimationFrame(render);
 }
 
