@@ -7,6 +7,7 @@ const ctx = setupCanvas(document.getElementById('game'));
 const hud = createHud(ctx);
 const FOCUS_Y = HEIGHT * 0.35; // screen row where the camera focus depth is drawn
 
+const CONNECTING = 'Підключення...'; // shown before the server sends any text
 const OBSTACLE_COLORS = { slab: '#7b8794', beam: '#d9822b', net: '#4fa3a5' };
 
 let state = { scene: null };
@@ -315,7 +316,7 @@ function render(now) {
   } else if (state.scene === 'strike') {
     drawStrike(state);
   } else {
-    text('Connecting...', 24, 40);
+    text(CONNECTING, 24, 40);
   }
   if (state.pause) drawPause(state.pause);
   requestAnimationFrame(render);
