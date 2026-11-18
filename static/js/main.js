@@ -2,13 +2,15 @@ import { HEIGHT, WIDTH, setupCanvas } from './canvas.js';
 import { createHud } from './hud.js';
 import { setupInput } from './input.js';
 import { readSave, writeSave } from './save.js';
+import { drawCarrier } from './art/carrier.js';
+import { PALETTE } from './art/palette.js';
+import { drawGate, drawObstacle, drawStar } from './art/shaft.js';
 
 const ctx = setupCanvas(document.getElementById('game'));
 const hud = createHud(ctx);
 const FOCUS_Y = HEIGHT * 0.35; // screen row where the camera focus depth is drawn
 
 const CONNECTING = 'Підключення...'; // shown before the server sends any text
-const OBSTACLE_COLORS = { slab: '#7b8794', beam: '#d9822b', net: '#4fa3a5' };
 
 let state = { scene: null };
 const socket = new WebSocket(`ws://${location.host}/ws`);
@@ -55,9 +57,9 @@ function drawFall(s) {
   const toX = (x) => WIDTH / 2 + x * ppm;
   const half = (s.shaft_width / 2) * ppm;
 
-  ctx.fillStyle = '#111a26';
+  ctx.fillStyle = PALETTE.shaft;
   ctx.fillRect(WIDTH / 2 - half, 0, half * 2, HEIGHT);
-  ctx.fillStyle = '#3a4a5e';
+  ctx.fillStyle = PALETTE.wall;
   ctx.fillRect(WIDTH / 2 - half - 8, 0, 8, HEIGHT);
   ctx.fillRect(WIDTH / 2 + half, 0, 8, HEIGHT);
 
@@ -72,37 +74,26 @@ function drawFall(s) {
   }
   drawCheckpoints(s, toY, half, top, bottom);
 
+  const now = performance.now();
   for (const o of s.obstacles) {
-    ctx.fillStyle = OBSTACLE_COLORS[o.kind] ?? '#fff';
-    ctx.globalAlpha = o.kind === 'net' ? 0.55 : 1;
-    ctx.fillRect(toX(o.x - o.w / 2), toY(o.y), o.w * ppm, o.h * ppm);
-    ctx.globalAlpha = 1;
+    drawObstacle(ctx, o.kind, toX(o.x - o.w / 2), toY(o.y), o.w * ppm, o.h * ppm);
   }
-
   for (const g of s.gates) {
-    const gx = toX(g.x - g.w / 2);
-    ctx.fillStyle = '#2f9e6f';
-    ctx.fillRect(gx - 8, toY(g.y), 8, g.h * ppm);
-    ctx.fillRect(gx + g.w * ppm, toY(g.y), 8, g.h * ppm);
-    ctx.globalAlpha = 0.25;
-    ctx.fillRect(gx, toY(g.y), g.w * ppm, g.h * ppm);
-    ctx.globalAlpha = 1;
-    text(s.captions.gate, toX(g.x), toY(g.y) - 8, 16, '#2f9e6f', 'center');
+    drawGate(ctx, toX(g.x - g.w / 2), toY(g.y), g.w * ppm, g.h * ppm, s.captions.gate);
   }
+  for (const st of s.stars) drawStar(ctx, toX(st.x), toY(st.y), now);
 
-  ctx.fillStyle = '#f5e663';
-  for (const st of s.stars) {
-    ctx.beginPath();
-    ctx.arc(toX(st.x), toY(st.y), 7, 0, Math.PI * 2);
-    ctx.fill();
-  }
-
-  ctx.fillStyle = s.dead ? '#e0524a' : s.slowed ? '#6fb1e8' : '#e8b04a';
-  ctx.globalAlpha = s.invulnerable && Math.floor(performance.now() / 100) % 2 ? 0.35 : 1;
-  ctx.beginPath();
-  ctx.arc(toX(s.x), toY(s.depth), s.body_radius * ppm, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.globalAlpha = 1;
+  drawCarrier(ctx, {
+    tier: s.tier,
+    x: toX(s.x),
+    y: toY(s.depth),
+    r: s.body_radius * ppm,
+    tilt: s.tilt,
+    dead: s.dead,
+    slowed: s.slowed,
+    invulnerable: s.invulnerable,
+    now,
+  });
 
   hud.draw(s);
   if (s.message) text(s.message, WIDTH / 2, HEIGHT / 2, 36, '#e0524a', 'center');
