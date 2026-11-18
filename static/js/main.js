@@ -7,6 +7,7 @@ const ctx = setupCanvas(document.getElementById('game'));
 const hud = createHud(ctx);
 const FOCUS_Y = HEIGHT * 0.35; // screen row where the camera focus depth is drawn
 
+const CONNECTING = 'Підключення...'; // shown before the server sends any text
 const OBSTACLE_COLORS = { slab: '#7b8794', beam: '#d9822b', net: '#4fa3a5' };
 
 let state = { scene: null };
@@ -30,6 +31,24 @@ function text(str, x, y, size = 24, color = '#9fb3c8', align = 'left') {
   ctx.fillText(str, x, y);
 }
 
+// Dashed line across the shaft at every checkpoint depth in view.
+function drawCheckpoints(s, toY, half, top, bottom) {
+  const step = s.checkpoint_interval;
+  const first = Math.max(step, Math.ceil(top / step) * step);
+  ctx.strokeStyle = '#6fb1e8';
+  ctx.setLineDash([12, 8]);
+  for (let d = first; d < bottom; d += step) {
+    const y = toY(d);
+    ctx.beginPath();
+    ctx.moveTo(WIDTH / 2 - half, y);
+    ctx.lineTo(WIDTH / 2 + half, y);
+    ctx.stroke();
+    const label = `${s.captions.checkpoint} ${d} ${s.captions.meters}`;
+    text(label, WIDTH / 2 + half - 8, y - 8, 14, '#6fb1e8', 'right');
+  }
+  ctx.setLineDash([]);
+}
+
 function drawFall(s) {
   const ppm = s.pixels_per_meter;
   const toY = (depth) => FOCUS_Y + (depth - s.camera_y) * ppm;
@@ -49,8 +68,9 @@ function drawFall(s) {
     const y = toY(d);
     ctx.fillStyle = '#26354a';
     ctx.fillRect(WIDTH / 2 - half, y, 24, 2);
-    text(`${d} m`, WIDTH / 2 - half + 32, y + 6, 14, '#4d6480');
+    text(`${d} ${s.captions.meters}`, WIDTH / 2 - half + 32, y + 6, 14, '#4d6480');
   }
+  drawCheckpoints(s, toY, half, top, bottom);
 
   for (const o of s.obstacles) {
     ctx.fillStyle = OBSTACLE_COLORS[o.kind] ?? '#fff';
@@ -67,7 +87,7 @@ function drawFall(s) {
     ctx.globalAlpha = 0.25;
     ctx.fillRect(gx, toY(g.y), g.w * ppm, g.h * ppm);
     ctx.globalAlpha = 1;
-    text('LAUNCH', toX(g.x), toY(g.y) - 8, 16, '#2f9e6f', 'center');
+    text(s.captions.gate, toX(g.x), toY(g.y) - 8, 16, '#2f9e6f', 'center');
   }
 
   ctx.fillStyle = '#f5e663';
@@ -85,10 +105,7 @@ function drawFall(s) {
   ctx.globalAlpha = 1;
 
   hud.draw(s);
-  if (s.dead) {
-    const msg = s.run_over ? 'Last life lost - back to the start' : 'Destroyed - respawning';
-    text(msg, WIDTH / 2, HEIGHT / 2, 36, '#e0524a', 'center');
-  }
+  if (s.message) text(s.message, WIDTH / 2, HEIGHT / 2, 36, '#e0524a', 'center');
 }
 
 function drawMenuItems(s) {
@@ -299,7 +316,7 @@ function render(now) {
   } else if (state.scene === 'strike') {
     drawStrike(state);
   } else {
-    text('Connecting...', 24, 40);
+    text(CONNECTING, 24, 40);
   }
   if (state.pause) drawPause(state.pause);
   requestAnimationFrame(render);

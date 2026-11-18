@@ -19,7 +19,7 @@ Controls:
 
 - Menu: W/S or up/down arrows choose an item, Space confirms; Esc or Space closes the controls and about pages.
 - Hub: Space launches a fall (or returns to the menu when the campaign is complete), Esc returns to the menu.
-- Fall: A/D or arrows steer, Tab toggles the telemetry panel.
+- Fall: A/D or arrows steer, hold Tab for the telemetry panel (XP to next tier, strike power forecast).
 - Strike, target selection: A/left and D/right step the cursor over non-destroyed sectors (wraps around), Space confirms the target.
 - Strike, aiming: Space freezes the horizontal slider, then the vertical slider.
 - Strike report: Space returns to the hub.
