@@ -278,3 +278,14 @@ def test_snapshot_lists_visible_gates():
     scene.camera.y = gate.depth
     snap = scene.snapshot()
     assert snap["gates"] == [gate.to_dict()]
+
+
+def test_passed_returns_the_deepest_gate_flown_past():
+    gates = track()
+    gates.ensure(3000)
+    first, second = gates.gates[0], gates.gates[1]
+    assert gates.passed(0) is None
+    assert gates.passed(first.depth + first.height / 2) is None  # still inside the gate
+    assert gates.passed(first.depth + first.height) is first
+    assert gates.passed(second.depth - 1) is first
+    assert gates.passed(second.depth + second.height + 1) is second

@@ -97,6 +97,11 @@ export function drawStrikeShow(ctx, flight, elapsed, tier, now) {
   }
 }
 
+// When the shot ends: shot down in the air or on the ground.
+export function impactTime(flight) {
+  return FLIGHT_MS * (flight.intercepted ? INTERCEPT_AT : 1);
+}
+
 export function landed(flight, elapsed) {
   return !flight.intercepted && elapsed >= FLIGHT_MS;
 }

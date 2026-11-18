@@ -2,7 +2,7 @@ import pytest
 
 from src.core.input import Action
 from src.fall.progress import RunProgress
-from src.fall.scene import FallScene
+from src.fall.scene import RESPAWN_BELOW_GATE, FallScene
 
 STEP = 1 / 60
 
@@ -124,28 +124,37 @@ def test_lose_tier_unit(config=None):
 # --- checkpoints ---
 
 
-def test_no_checkpoint_before_1000m():
+def gate_bottom(scene, index):
+    scene.gates.ensure(scene.body.depth + 3000)
+    gate = scene.gates.gates[index]
+    return gate.depth + gate.height
+
+
+def test_no_checkpoint_before_the_first_gate():
     scene = new_scene()
-    teleport(scene, 999)
+    teleport(scene, gate_bottom(scene, 0) - 10)
     assert scene.checkpoint == 0
 
 
-def test_checkpoint_every_1000m():
+def test_every_passed_gate_becomes_the_checkpoint():
     scene = new_scene()
-    for depth, expected in [(1000, 1000), (1990, 1000), (2500, 2000), (3100, 3000)]:
-        teleport(scene, depth)
-        assert scene.checkpoint == expected
+    for index in range(3):
+        bottom = gate_bottom(scene, index)
+        teleport(scene, bottom + 5)
+        assert scene.checkpoint == pytest.approx(bottom + RESPAWN_BELOW_GATE)
 
 
-def test_respawn_at_last_checkpoint():
+def test_respawn_just_below_the_last_passed_gate():
     scene = new_scene()
-    teleport(scene, 2300)
+    bottom = gate_bottom(scene, 1)
+    teleport(scene, bottom + 50)
     kill(scene)
     wait_for_respawn(scene)
-    assert scene.body.depth == pytest.approx(2000, abs=10)
+    assert scene.body.depth == pytest.approx(bottom + RESPAWN_BELOW_GATE, abs=2)
     assert scene.body.x == 0
     assert scene.body.vx == 0
     assert scene.lives == 2
+    assert scene.gate_prompt is None
 
 
 def test_respawn_before_first_checkpoint_goes_to_start():
@@ -158,10 +167,11 @@ def test_respawn_before_first_checkpoint_goes_to_start():
 
 def test_checkpoint_never_moves_back():
     scene = new_scene()
-    teleport(scene, 1200)
+    bottom = gate_bottom(scene, 0)
+    teleport(scene, bottom + 20)
     kill(scene)
     wait_for_respawn(scene)
-    assert scene.checkpoint == 1000
+    assert scene.checkpoint == pytest.approx(bottom + RESPAWN_BELOW_GATE)
 
 
 def test_respawn_clears_slow():

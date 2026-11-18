@@ -60,7 +60,6 @@ def test_snapshot_carries_hud_texts_and_messages():
     snap = scene.snapshot()
     assert snap["captions"] == dict(texts.HUD_CAPTIONS)
     assert snap["message"] is None
-    assert snap["checkpoint_interval"] == scene.physics_config.checkpoint_interval
     assert (snap["tier_name"], snap["next_tier_xp"]) == ("Куля", 100)
     scene._die()
     assert scene.snapshot()["message"] == texts.MSG_RESPAWN

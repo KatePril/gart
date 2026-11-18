@@ -28,6 +28,7 @@ Controls:
 - Fall: Esc pauses and resumes; Space while paused leaves to the hub.
 - Fall: E activates the "Непробивність" mod after the 75% milestone (3 s invulnerability, 30 s cooldown).
 - E and Tab are ignored in the hub and strike scenes; Esc is ignored in the strike scene.
+- M mutes or unmutes the sound anywhere (all sounds are synthesized with Web Audio, no audio files).
 
 ## Tests and lint
 

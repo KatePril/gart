@@ -1,4 +1,3 @@
-import math
 from typing import Any
 
 from src.core.configs import ConfigLoader
@@ -18,6 +17,7 @@ from src.fall.stars import StarField
 
 VIEW_ABOVE = 20.0  # meters of obstacles sent to the client above/below the camera
 VIEW_BELOW = 40.0
+RESPAWN_BELOW_GATE = 1.0  # meters under a passed gate where the carrier respawns
 
 
 class FallScene(Scene):
@@ -171,8 +171,8 @@ class FallScene(Scene):
 
     def _update_checkpoint(self) -> None:
         self.max_depth = max(self.max_depth, self.body.depth)
-        interval = self.physics_config.checkpoint_interval
-        self.checkpoint = math.floor(self.max_depth / interval) * interval
+        gate = self.gates.passed(self.max_depth)  # every gate flown past saves the run
+        self.checkpoint = gate.depth + gate.height + RESPAWN_BELOW_GATE if gate else 0.0
 
     def _resolve_collisions(self) -> None:
         cfg = self.obstacle_config
@@ -236,7 +236,6 @@ class FallScene(Scene):
             "message": self._message(),
             "gate_prompt": self._gate_snapshot(),
             "slow_net": self._slow_net_snapshot(),
-            "checkpoint_interval": self.physics_config.checkpoint_interval,
             "captions": dict(texts.HUD_CAPTIONS),
             "camera_y": self.camera.y,
             "shaft_width": self.physics_config.shaft_width,
