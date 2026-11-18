@@ -27,12 +27,18 @@ class HubScene(Scene):
         self.rng = rng or random.Random()
 
     def handle_input(self, pressed: set[Action], axis: int) -> None:
-        if Action.CONFIRM not in pressed or self.manager is None:
+        if self.manager is None:
             return
-        if self.state.complete:
+        if Action.PAUSE in pressed:
             self.manager.switch("menu")
-            return
-        self._launch(self.manager)
+        elif Action.CONFIRM in pressed:
+            self._confirm(self.manager)
+
+    def _confirm(self, manager: SceneManager) -> None:
+        if self.state.complete:
+            manager.switch("menu")
+        else:
+            self._launch(manager)
 
     def _launch(self, manager: SceneManager) -> None:
         self.state.record_launch()

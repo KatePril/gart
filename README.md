@@ -18,13 +18,13 @@ Open http://127.0.0.1:8000
 Controls:
 
 - Menu: W/S or up/down arrows choose an item, Space confirms; Esc or Space closes the controls and about pages.
-- Hub: Space launches a fall (or returns to the menu when the campaign is complete).
+- Hub: Space launches a fall (or returns to the menu when the campaign is complete), Esc returns to the menu.
 - Fall: A/D or arrows steer, Tab toggles the telemetry panel.
 - Strike, target selection: A/left and D/right step the cursor over non-destroyed sectors (wraps around), Space confirms the target.
 - Strike, aiming: Space freezes the horizontal slider, then the vertical slider.
 - Strike report: Space returns to the hub.
 - Fall: Esc pauses and resumes; Space while paused leaves to the hub.
-- E and Tab are ignored in the hub and strike scenes; Esc is ignored there too.
+- E and Tab are ignored in the hub and strike scenes; Esc is ignored in the strike scene.
 
 ## Tests and lint
 
