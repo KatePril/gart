@@ -1,10 +1,18 @@
 import { PALETTE } from './palette.js';
 
-// Tactical map shared by the hub and the strike: one tile per sector.
-export const CELL_W = 140;
-export const CELL_H = 56;
-const PAD = 4;
-const ICON = 20;
+// Tactical map shared by the hub and the strike: every sector is a region polygon
+// (shapes come from /api/regions, in grid cell units) drawn into a fixed screen box.
+export const MAP_W = 840;
+export const MAP_H = 360;
+
+const REGION_FILL = {
+  air_defense: '#26393b',
+  fuel_depot: '#3a3522',
+  generator: '#2b3048',
+  bunker: '#2d3643',
+  command_center: '#43302a',
+};
+const BURNT = '#16110d';
 
 function dish(ctx, x, y, color) {
   ctx.strokeStyle = color;
@@ -56,133 +64,188 @@ const ICONS = {
   command_center: command,
 };
 
-function hpBar(ctx, x, y, w, share) {
-  ctx.fillStyle = PALETTE.tick;
-  ctx.fillRect(x, y, w, 5);
-  ctx.fillStyle = share > 0.5 ? PALETTE.ok : share > 0.25 ? PALETTE.accent : PALETTE.danger;
-  ctx.fillRect(x, y, w * share, 5);
-}
-
-function rubble(ctx, x, y, w, h) {
-  ctx.strokeStyle = PALETTE.wallEdge;
-  ctx.lineWidth = 2;
-  ctx.beginPath();
-  ctx.moveTo(x + 8, y + 8);
-  ctx.lineTo(x + w - 8, y + h - 8);
-  ctx.moveTo(x + w - 8, y + 8);
-  ctx.lineTo(x + 8, y + h - 8);
-  ctx.stroke();
-}
-
-function label(ctx, str, x, y, color, size = 13, align = 'left') {
-  ctx.fillStyle = color;
-  ctx.font = `${size}px monospace`;
-  ctx.textAlign = align;
-  ctx.fillText(str, x, y);
-}
-
-function tile(ctx, sector, x, y, view) {
-  const w = CELL_W - PAD * 2;
-  const h = CELL_H - PAD * 2;
-  const tx = x + PAD;
-  const ty = y + PAD;
-  ctx.fillStyle = sector.destroyed ? '#0d131c' : '#16212f';
-  ctx.fillRect(tx, ty, w, h);
-  if (sector.destroyed) {
-    rubble(ctx, tx, ty, w, h);
-    label(ctx, view.labels[sector.type] ?? sector.type, tx + 6, ty + 16, PALETTE.label);
-    return;
-  }
-  const color = PALETTE.text;
-  ICONS[sector.type]?.(ctx, tx + 4, ty + 4, color);
-  label(ctx, view.labels[sector.type] ?? sector.type, tx + ICON + 10, ty + 16, color);
-  label(ctx, `${Math.ceil(sector.hp)}`, tx + w - 6, ty + 32, PALETTE.label, 12, 'right');
-  hpBar(ctx, tx + 6, ty + h - 10, w - 12, sector.hp / sector.max_hp);
-  const chance = view.forecast?.[sector.id];
-  if (chance !== undefined) {
-    label(ctx, `${Math.round(chance * 100)}%`, tx + ICON + 10, ty + 32, riskColor(chance), 12);
-  }
-}
-
 export function riskColor(chance) {
   if (chance < 0.15) return PALETTE.ok;
   return chance < 0.4 ? PALETTE.accent : PALETTE.danger;
 }
 
-// Small cyan marks in the tile corners: this air defense adds to the forecast shown.
-function coverMark(ctx, x, y) {
-  ctx.fillStyle = PALETTE.info;
-  for (const [mx, my] of [[x + PAD + 2, y + PAD + 2], [x + CELL_W - PAD - 8, y + PAD + 2]]) {
-    ctx.fillRect(mx, my, 6, 6);
-  }
+function label(ctx, str, x, y, color, size = 12) {
+  ctx.fillStyle = color;
+  ctx.font = `${size}px monospace`;
+  ctx.textAlign = 'center';
+  ctx.fillText(str, x, y);
 }
 
-function tipFrame(ctx, x, y, now) {
+// Converts grid cell units into screen pixels inside the map box.
+function projector(x0, y0, geometry) {
+  const sx = MAP_W / geometry.cols;
+  const sy = MAP_H / geometry.rows;
+  return ([x, y]) => [x0 + x * sx, y0 + y * sy];
+}
+
+function trace(ctx, points) {
+  ctx.beginPath();
+  points.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
+  ctx.closePath();
+}
+
+function mixColor(hex, darkness) {
+  const n = parseInt(hex.slice(1), 16);
+  const channel = (shift) => Math.round(((n >> shift) & 255) * (1 - darkness));
+  return `rgb(${channel(16)}, ${channel(8)}, ${channel(0)})`;
+}
+
+function scorch(ctx, points, center) {
   ctx.save();
-  ctx.setLineDash([8, 6]);
-  ctx.lineDashOffset = -now / 40;
-  frame(ctx, x, y, PALETTE.okLight);
+  trace(ctx, points);
+  ctx.clip();
+  ctx.strokeStyle = '#2a1f17';
+  ctx.lineWidth = 2;
+  for (let s = -200; s < 200; s += 9) {
+    ctx.beginPath();
+    ctx.moveTo(center[0] + s, center[1] - 120);
+    ctx.lineTo(center[0] + s + 120, center[1] + 120);
+    ctx.stroke();
+  }
   ctx.restore();
 }
 
-function frame(ctx, x, y, color) {
-  ctx.strokeStyle = color;
+function regionShape(ctx, sector, points, center) {
+  const share = sector.hp / sector.max_hp;
+  const fill = REGION_FILL[sector.type] ?? PALETTE.wall;
+  ctx.fillStyle = sector.destroyed ? BURNT : mixColor(fill, (1 - share) * 0.55);
+  trace(ctx, points);
+  ctx.fill();
+  if (sector.destroyed) scorch(ctx, points, center);
+  ctx.strokeStyle = '#0b1018';
   ctx.lineWidth = 3;
-  ctx.strokeRect(x + PAD - 1, y + PAD - 1, CELL_W - PAD * 2 + 2, CELL_H - PAD * 2 + 2);
-}
-
-// Aim window and crosshair, all in cell units from the strike snapshot.
-function crosshair(ctx, x0, y0, rows, cols, slider) {
-  const [wx0, wx1] = slider.window_x;
-  const [wy0, wy1] = slider.window_y;
-  const px = x0 + (wx0 + slider.x * (wx1 - wx0)) * CELL_W;
-  const py = y0 + (wy0 + slider.y * (wy1 - wy0)) * CELL_H;
-  ctx.fillStyle = 'rgba(224, 82, 74, 0.12)';
-  ctx.fillRect(x0 + wx0 * CELL_W, y0 + wy0 * CELL_H, (wx1 - wx0) * CELL_W, (wy1 - wy0) * CELL_H);
-  ctx.strokeStyle = PALETTE.danger;
-  ctx.lineWidth = 2;
-  ctx.beginPath();
-  ctx.moveTo(px, y0);
-  ctx.lineTo(px, y0 + rows * CELL_H);
-  if (slider.active === 'y') {
-    ctx.moveTo(x0, py);
-    ctx.lineTo(x0 + cols * CELL_W, py);
-  }
+  trace(ctx, points);
   ctx.stroke();
 }
 
-// Flight path from the launch point to the target, through cell centers.
-function flightPath(ctx, x0, y0, path, now) {
-  const center = ([x, y]) => [x0 + (x + 0.5) * CELL_W, y0 + (y + 0.5) * CELL_H];
+function hpBar(ctx, cx, y, share) {
+  const w = 44;
+  ctx.fillStyle = PALETTE.tick;
+  ctx.fillRect(cx - w / 2, y, w, 4);
+  ctx.fillStyle = share > 0.5 ? PALETTE.ok : share > 0.25 ? PALETTE.accent : PALETTE.danger;
+  ctx.fillRect(cx - w / 2, y, w * share, 4);
+}
+
+function regionInfo(ctx, sector, center, view) {
+  const [cx, cy] = center;
+  const name = view.labels[sector.type] ?? sector.type;
+  if (sector.destroyed) {
+    label(ctx, name, cx, cy + 4, PALETTE.label);
+    return;
+  }
+  ICONS[sector.type]?.(ctx, cx - 10, cy - 24, PALETTE.text);
+  label(ctx, name, cx, cy + 10, PALETTE.text);
+  hpBar(ctx, cx, cy + 15, sector.hp / sector.max_hp);
+  const chance = view.forecast?.[sector.id];
+  if (chance !== undefined) label(ctx, `${Math.round(chance * 100)}%`, cx, cy + 32, riskColor(chance));
+}
+
+function outline(ctx, points, color, width = 3, dash = null, now = 0) {
+  ctx.save();
+  if (dash) {
+    ctx.setLineDash(dash);
+    ctx.lineDashOffset = -now / 40;
+  }
+  ctx.strokeStyle = color;
+  ctx.lineWidth = width;
+  trace(ctx, points);
+  ctx.stroke();
+  ctx.restore();
+}
+
+function coverRing(ctx, [cx, cy]) {
+  ctx.strokeStyle = PALETTE.info;
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.arc(cx, cy - 14, 17, 0, Math.PI * 2);
+  ctx.stroke();
+}
+
+// Flight path from the launch point to the target, through region centers.
+function flightPath(ctx, centers, path, now) {
+  const points = path.map(([x, y]) => centers[`x${x}y${y}`]).filter(Boolean);
+  if (!points.length) return;
   ctx.save();
   ctx.strokeStyle = PALETTE.accent;
   ctx.lineWidth = 3;
   ctx.setLineDash([12, 8]);
   ctx.lineDashOffset = -now / 25;
   ctx.beginPath();
-  path.map(center).forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
+  points.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
   ctx.stroke();
-  const [sx, sy] = center(path[0]);
   ctx.setLineDash([]);
   ctx.fillStyle = PALETTE.accent;
   ctx.beginPath();
-  ctx.arc(sx, sy, 6, 0, Math.PI * 2);
+  ctx.arc(points[0][0], points[0][1], 6, 0, Math.PI * 2);
   ctx.fill();
   ctx.restore();
 }
 
-// view: {sectors, labels, grid, forecast?, cursorId?, targetId?, slider?, coveringIds?, tipId?, path?}
-export function drawSectorMap(ctx, x0, y0, view, now = 0) {
+// Aim window and crosshair, all in cell units from the strike snapshot.
+function crosshair(ctx, project, slider) {
+  const [wx0, wx1] = slider.window_x;
+  const [wy0, wy1] = slider.window_y;
+  const [left, top] = project([wx0, wy0]);
+  const [right, bottom] = project([wx1, wy1]);
+  const [px, py] = project([wx0 + slider.x * (wx1 - wx0), wy0 + slider.y * (wy1 - wy0)]);
+  ctx.fillStyle = 'rgba(224, 82, 74, 0.12)';
+  ctx.fillRect(left, top, right - left, bottom - top);
+  ctx.strokeStyle = PALETTE.danger;
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(px, top);
+  ctx.lineTo(px, bottom);
+  if (slider.active === 'y') {
+    ctx.moveTo(left, py);
+    ctx.lineTo(right, py);
+  }
+  ctx.stroke();
+}
+
+function inside([px, py], points) {
+  let hit = false;
+  for (let i = 0, j = points.length - 1; i < points.length; j = i, i += 1) {
+    const [xi, yi] = points[i];
+    const [xj, yj] = points[j];
+    if (yi > py !== yj > py && px < ((xj - xi) * (py - yi)) / (yj - yi) + xi) hit = !hit;
+  }
+  return hit;
+}
+
+// The sector id under a screen point, or null outside the map.
+export function regionAt(x0, y0, geometry, point) {
+  if (!geometry) return null;
+  const project = projector(x0, y0, geometry);
+  for (const [id, region] of Object.entries(geometry.regions)) {
+    if (inside(point, region.polygon.map(project))) return id;
+  }
+  return null;
+}
+
+// view: {sectors, labels, forecast?, cursorId?, targetId?, slider?, coveringIds?, tipId?, path?}
+export function drawSectorMap(ctx, x0, y0, geometry, view, now = 0) {
+  if (!geometry) return;
+  const project = projector(x0, y0, geometry);
+  const shapes = {};
+  const centers = {};
+  for (const [id, region] of Object.entries(geometry.regions)) {
+    shapes[id] = region.polygon.map(project);
+    centers[id] = project(region.center);
+  }
   const covering = new Set(view.coveringIds ?? []);
+  view.sectors.forEach((sector) => regionShape(ctx, sector, shapes[sector.id], centers[sector.id]));
   view.sectors.forEach((sector) => {
-    const x = x0 + sector.x * CELL_W;
-    const y = y0 + sector.y * CELL_H;
-    tile(ctx, sector, x, y, view);
-    if (covering.has(sector.id)) coverMark(ctx, x, y);
-    if (sector.id === view.tipId) tipFrame(ctx, x, y, now);
-    if (sector.id === view.targetId) frame(ctx, x, y, PALETTE.danger);
-    if (sector.id === view.cursorId) frame(ctx, x, y, PALETTE.star);
+    regionInfo(ctx, sector, centers[sector.id], view);
+    if (covering.has(sector.id)) coverRing(ctx, centers[sector.id]);
   });
-  if (view.path?.length) flightPath(ctx, x0, y0, view.path, now);
-  if (view.slider?.active) crosshair(ctx, x0, y0, view.grid.rows, view.grid.cols, view.slider);
+  if (view.tipId) outline(ctx, shapes[view.tipId], PALETTE.okLight, 3, [8, 6], now);
+  if (view.targetId) outline(ctx, shapes[view.targetId], PALETTE.danger, 4);
+  if (view.cursorId) outline(ctx, shapes[view.cursorId], PALETTE.star, 4);
+  if (view.path?.length) flightPath(ctx, centers, view.path, now);
+  if (view.slider?.active) crosshair(ctx, project, view.slider);
 }
