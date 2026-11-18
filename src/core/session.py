@@ -66,7 +66,8 @@ class GameSession:
         self.saves = SaveTracker()
         self.hub = HubScene(configs=configs, state=self.campaign, rng=hub_rng)
         self.strike = StrikeScene(configs=configs, state=self.campaign, rng=interception_rng)
-        self.scenes.register(MenuScene(configs=configs, state=self.campaign))
+        self.menu = MenuScene(configs=configs, state=self.campaign)
+        self.scenes.register(self.menu)
         self.scenes.register(self.hub)
         self.scenes.register(JournalScene(configs=configs, state=self.campaign))
         if dev_run_result is None:
@@ -103,6 +104,7 @@ class GameSession:
         saved = restore(data, self.config)
         if saved is not None:
             self.campaign.copy_from(saved)
+            self.menu.on_enter()  # the save arrives after the menu opened: refresh its cursor
         self.saves.start(saved)
 
     def advance(self, delta_time: float) -> dict[str, Any]:
