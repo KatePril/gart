@@ -15,6 +15,7 @@ from src.core.scenes import Scene, SceneManager
 from src.fall.scene import FallScene
 from src.menu.pause import PauseControl
 from src.menu.scene import MenuScene
+from src.narrative.scene import JournalScene
 from src.strike.config import StrikeConfig
 from src.strike.scene import StrikeScene
 
@@ -67,6 +68,7 @@ class GameSession:
         self.strike = StrikeScene(configs=configs, state=self.campaign, rng=interception_rng)
         self.scenes.register(MenuScene(configs=configs, state=self.campaign))
         self.scenes.register(self.hub)
+        self.scenes.register(JournalScene(configs=configs, state=self.campaign))
         if dev_run_result is None:
             self.scenes.register(FallScene(configs))
         else:
