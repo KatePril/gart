@@ -28,6 +28,7 @@ def test_new_campaign_to_dict_shape(state):
         "mod_unlocked",
         "stats",
         "milestones_reached",
+        "mode",
     }
     assert len(data["sectors"]) == 30
     for sector in data["sectors"]:

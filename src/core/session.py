@@ -12,8 +12,9 @@ from src.core.configs import ConfigLoader
 from src.core.input import InputState
 from src.core.loop import PHYSICS_STEP, FixedStepLoop
 from src.core.scenes import Scene, SceneManager
-from src.core.stubs import MenuScene
 from src.fall.scene import FallScene
+from src.menu.pause import PauseControl
+from src.menu.scene import MenuScene
 from src.strike.config import StrikeConfig
 from src.strike.scene import StrikeScene
 
@@ -64,7 +65,7 @@ class GameSession:
         self.saves = SaveTracker()
         self.hub = HubScene(configs=configs, state=self.campaign, rng=hub_rng)
         self.strike = StrikeScene(configs=configs, state=self.campaign, rng=interception_rng)
-        self.scenes.register(MenuScene())
+        self.scenes.register(MenuScene(configs=configs, state=self.campaign))
         self.scenes.register(self.hub)
         if dev_run_result is None:
             self.scenes.register(FallScene(configs))
@@ -72,10 +73,14 @@ class GameSession:
             self.scenes.register(DevFallScene(dev_run_result))
         self.scenes.register(self.strike)
         self.scenes.switch("menu")
+        self.pause = PauseControl(self.scenes)
         self.loop = FixedStepLoop(self._tick)
 
     def _tick(self, dt: float) -> None:
-        self.scenes.handle_input(self.input.consume_pressed(), self.input.axis)
+        pressed = self.input.consume_pressed()
+        if self.pause.handle(pressed):
+            return
+        self.scenes.handle_input(pressed, self.input.axis)
         self.scenes.update(dt)
 
     def handle_message(self, message: dict[str, Any]) -> None:
@@ -95,17 +100,13 @@ class GameSession:
             return  # only the first save sent by the client is accepted
         saved = restore(data, self.config)
         if saved is not None:
-            self._use_campaign(saved)
+            self.campaign.copy_from(saved)
         self.saves.start(saved)
-
-    def _use_campaign(self, campaign: CampaignState) -> None:
-        self.campaign = campaign
-        self.hub.state = campaign
-        self.strike.state = campaign
 
     def advance(self, delta_time: float) -> dict[str, Any]:
         self.loop.advance(delta_time)
         snapshot = self.scenes.snapshot()
+        snapshot["pause"] = self.pause.snapshot()
         save = self.saves.changes(self.campaign)
         if save is not None:
             snapshot["save"] = save

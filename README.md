@@ -17,13 +17,14 @@ Open http://127.0.0.1:8000
 
 Controls:
 
-- Menu: Space opens the hub.
-- Hub: Space launches a fall (or returns to the menu when the campaign is complete).
+- Menu: W/S or up/down arrows choose an item, Space confirms; Esc or Space closes the controls and about pages.
+- Hub: Space launches a fall (or returns to the menu when the campaign is complete), Esc returns to the menu.
 - Fall: A/D or arrows steer, Tab toggles the telemetry panel.
 - Strike, target selection: A/left and D/right step the cursor over non-destroyed sectors (wraps around), Space confirms the target.
 - Strike, aiming: Space freezes the horizontal slider, then the vertical slider.
 - Strike report: Space returns to the hub.
-- Esc, E and Tab are ignored in the hub and strike scenes.
+- Fall: Esc pauses and resumes; Space while paused leaves to the hub.
+- E and Tab are ignored in the hub and strike scenes; Esc is ignored in the strike scene.
 
 ## Tests and lint
 
@@ -38,7 +39,8 @@ ruff check .
 - `src/core/` — fixed-step loop, input, scene manager, config loader, game session
 - `src/fall/` — physics, camera, shaft, obstacles, stars, XP and tiers, lives, launch gates
 - `src/strike/` — tactical map, interception, aiming sliders, strike resolution, sector traits, report lines, strike scene
-- `src/campaign/` — campaign state (`CampaignState`, `to_dict` / `from_dict`), hub scene
+- `src/campaign/` — campaign state (`CampaignState`, `to_dict` / `from_dict`), modes, milestones, autosave, hub scene
+- `src/menu/` — main menu scene and its texts
 - `data/` — `physics.json`, `tiers.json`, `obstacles.json`, `gates.json`, `sectors.json`, `sections/`
 - `static/` — canvas client (rendering and key capture only)
 - `tests/core/`, `tests/fall/`, `tests/strike/`, `tests/campaign/`

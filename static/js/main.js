@@ -91,6 +91,26 @@ function drawFall(s) {
   }
 }
 
+function drawMenuItems(s) {
+  s.items.forEach((item, i) => {
+    const selected = item.id === s.cursor;
+    const color = !item.enabled ? '#4d6480' : selected ? '#e8b04a' : '#9fb3c8';
+    const label = selected ? `> ${item.label}` : item.label;
+    text(label, WIDTH / 2, 300 + i * 48, 28, color, 'center');
+  });
+}
+
+function drawMenuLines(lines) {
+  lines.forEach((line, i) => text(line, WIDTH / 2, 280 + i * 40, 24, '#9fb3c8', 'center'));
+}
+
+function drawMenu(s) {
+  text(s.title, WIDTH / 2, 180, 72, '#e8b04a', 'center');
+  if (s.page === 'main') drawMenuItems(s);
+  else drawMenuLines(s.lines);
+  text(s.hint, WIDTH / 2, HEIGHT - 40, 22, '#4d6480', 'center');
+}
+
 function drawHub(s) {
   const c = s.captions;
   const stats = s.campaign.stats;
@@ -115,8 +135,9 @@ function drawHub(s) {
     `${c.max_depth}: ${shown(stats.max_depth)}`,
     `${c.total_stars}: ${stats.total_stars}`,
     `${c.tier_max}: ${s.campaign.tier_max}`,
-    `${c.max_lives}: ${s.campaign.max_lives}`,
+    `${c.max_lives}: ${s.lives}`,
     `${c.mod_unlocked}: ${s.campaign.mod_unlocked ? '+' : '-'}`,
+    `${c.mode}: ${s.mode_label}`,
   ];
   lines.forEach((line, i) => text(line, infoX, 100 + i * 32, 20));
   if (s.complete) text(c.operation_complete, 24, HEIGHT - 80, 28, '#2f9e6f');
@@ -243,14 +264,20 @@ function drawStrike(s) {
   text(s.hint, 24, HEIGHT - 30, 22);
 }
 
+function drawPause(p) {
+  ctx.fillStyle = 'rgba(5, 7, 10, 0.75)';
+  ctx.fillRect(0, 0, WIDTH, HEIGHT);
+  text(p.title, WIDTH / 2, HEIGHT / 2 - 10, 56, '#e8b04a', 'center');
+  text(p.hint, WIDTH / 2, HEIGHT / 2 + 40, 24, '#9fb3c8', 'center');
+}
+
 function render(now) {
   hud.frame(now);
   ctx.clearRect(0, 0, WIDTH, HEIGHT);
   if (state.scene === 'fall') {
     drawFall(state);
   } else if (state.scene === 'menu') {
-    text(state.title, WIDTH / 2, HEIGHT / 2 - 20, 64, '#e8b04a', 'center');
-    text(state.hint, WIDTH / 2, HEIGHT / 2 + 30, 24, '#9fb3c8', 'center');
+    drawMenu(state);
   } else if (state.scene === 'hub') {
     drawHub(state);
   } else if (state.scene === 'strike') {
@@ -258,6 +285,7 @@ function render(now) {
   } else {
     text('Connecting...', 24, 40);
   }
+  if (state.pause) drawPause(state.pause);
   requestAnimationFrame(render);
 }
 

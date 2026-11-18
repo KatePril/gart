@@ -1,7 +1,7 @@
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, fields
 from typing import Any
 
-from src.strike.config import MilestoneConfig, StrikeConfig
+from src.strike.config import DEFAULT_MODE, MilestoneConfig, StrikeConfig
 from src.strike.map import Sector, TacticalMap, destruction_percent
 
 MAX_DESTRUCTION = 100.0
@@ -102,6 +102,15 @@ def _milestones_from_dict(items: list[Any]) -> list[float]:
     return [float(value) for value in items]
 
 
+def _mode_from_dict(data: Any, config: StrikeConfig | None) -> str:
+    if "mode" not in data:
+        return DEFAULT_MODE  # saves made before modes existed
+    mode = _typed(data, "mode", "", str)
+    if config is not None and mode not in config.modes:
+        raise CampaignStateError("mode: unknown mode")
+    return mode
+
+
 def _check_unique(sectors: list[Sector]) -> None:
     ids: set[str] = set()
     positions: set[tuple[int, int]] = set()
@@ -134,6 +143,7 @@ class CampaignState:
     mod_unlocked: bool
     stats: CampaignStats = field(default_factory=CampaignStats)
     milestones_reached: list[float] = field(default_factory=list)
+    mode: str = DEFAULT_MODE
 
     @classmethod
     def new(cls, config: StrikeConfig) -> "CampaignState":
@@ -154,6 +164,7 @@ class CampaignState:
         mod_unlocked = _typed(data, "mod_unlocked", "", bool)
         stats = CampaignStats.from_dict(_field(data, "stats", ""))
         reached = _milestones_from_dict(_typed(data, "milestones_reached", "", list))
+        mode = _mode_from_dict(data, config)
         if reached and reached[-1] > destruction:
             raise CampaignStateError("milestones_reached: must not exceed destruction")
         if max_lives < 1:
@@ -182,12 +193,27 @@ class CampaignState:
             mod_unlocked=mod_unlocked,
             stats=stats,
             milestones_reached=reached,
+            mode=mode,
         )
 
     def __eq__(self, other: object) -> bool:
         if not isinstance(other, CampaignState):
             return NotImplemented
         return self.to_dict() == other.to_dict()
+
+    @property
+    def has_progress(self) -> bool:
+        return self.stats.attempts > 0
+
+    def copy_from(self, other: "CampaignState") -> None:
+        """Takes over every field of `other`, so scenes holding this object see the change."""
+        for item in fields(self):
+            setattr(self, item.name, getattr(other, item.name))
+
+    def restart(self, config: StrikeConfig) -> None:
+        mode = self.mode
+        self.copy_from(CampaignState.new(config))
+        self.mode = mode
 
     @property
     def complete(self) -> bool:
@@ -203,6 +229,22 @@ class CampaignState:
 
     def update_destruction(self, value: float) -> None:
         self.destruction = min(MAX_DESTRUCTION, max(self.destruction, value))
+
+    def fall_params(self, config: StrikeConfig) -> dict[str, Any]:
+        """Fall phase parameters for the next launch under the current mode."""
+        mode = config.modes[self.mode]
+        return {
+            "tier_max": self.tier_max,
+            "max_lives": mode.fixed_lives or self.max_lives,
+            "mod_unlocked": self.mod_unlocked,
+            "xp_multiplier": mode.xp_multiplier,
+            "mode": self.mode,
+        }
+
+    def next_mode(self, config: StrikeConfig) -> None:
+        names = list(config.modes)
+        index = names.index(self.mode) if self.mode in names else -1
+        self.mode = names[(index + 1) % len(names)]
 
     def apply_milestones(self, milestones: tuple[MilestoneConfig, ...]) -> list[MilestoneConfig]:
         """Grants every milestone the destruction has reached; returns the new ones."""
@@ -237,4 +279,5 @@ class CampaignState:
             "mod_unlocked": self.mod_unlocked,
             "stats": self.stats.to_dict(),
             "milestones_reached": list(self.milestones_reached),
+            "mode": self.mode,
         }

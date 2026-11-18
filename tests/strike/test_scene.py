@@ -1,3 +1,4 @@
+import importlib.util
 import json
 import random
 from dataclasses import replace
@@ -375,9 +376,7 @@ def test_reentry_resets_the_scene():
 
 
 def test_stub_is_gone_and_session_switches_between_scenes():
-    import src.core.stubs as stubs
-
-    assert not hasattr(stubs, "StrikeScene")
+    assert importlib.util.find_spec("src.core.stubs") is None
     session = GameSession(seed=1)
     for name in ("menu", "hub", "fall"):
         assert session.scenes.switch(name).name == name

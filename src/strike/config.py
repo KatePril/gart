@@ -1,4 +1,4 @@
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from enum import StrEnum
 from typing import Any
 
@@ -6,6 +6,7 @@ from src.core.configs import ConfigError
 
 COMMAND_TYPE = "command_center"
 _FILE = "sectors.json"
+DEFAULT_MODE = "normal"
 _BLOCKS = ("campaign", "grid", "damage", "interception", "aiming", "types")
 
 
@@ -41,6 +42,16 @@ class MilestoneConfig:
     tier_max: int = 0  # bonuses are added on top of the current campaign values
     max_lives: int = 0
     unlock_mod: bool = False
+
+
+@dataclass(frozen=True)
+class ModeConfig:
+    label: str
+    xp_multiplier: float = 1.0
+    fixed_lives: int | None = None  # replaces the campaign lives, milestone bonuses included
+
+
+DEFAULT_MODES = {DEFAULT_MODE: ModeConfig(label=DEFAULT_MODE)}
 
 
 @dataclass(frozen=True)
@@ -83,6 +94,7 @@ class StrikeConfig:
     types: dict[str, SectorTypeConfig]
     layout: tuple[tuple[str, ...], ...]
     milestones: tuple[MilestoneConfig, ...] = ()
+    modes: dict[str, ModeConfig] = field(default_factory=lambda: dict(DEFAULT_MODES))
 
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> "StrikeConfig":
@@ -99,6 +111,7 @@ class StrikeConfig:
             types=types,
             layout=layout,
             milestones=_parse_milestones(data.get("milestones", [])),
+            modes=_parse_modes(data.get("modes")),
         )
 
 
@@ -131,6 +144,13 @@ def _integer(source: dict[str, Any], key: str, path: str) -> int:
     if isinstance(value, bool) or not isinstance(value, int):
         raise _fail(f"{path}.{key}", "must be an integer")
     return value
+
+
+def _label(source: dict[str, Any], path: str) -> str:
+    label = _require(source, "label", f"{path}.label")
+    if not isinstance(label, str):
+        raise _fail(f"{path}.label", "must be a string")
+    return label
 
 
 def _positive(source: dict[str, Any], key: str, path: str) -> float:
@@ -204,6 +224,33 @@ def _parse_milestones(items: Any) -> tuple[MilestoneConfig, ...]:
     return milestones
 
 
+def _parse_mode(name: str, block: Any) -> ModeConfig:
+    path = f"modes.{name}"
+    if not isinstance(block, dict):
+        raise _fail(path, "must be an object")
+    fixed_lives = None
+    if "fixed_lives" in block:
+        fixed_lives = _integer(block, "fixed_lives", path)
+        if fixed_lives < 1:
+            raise _fail(f"{path}.fixed_lives", "must be at least 1")
+    return ModeConfig(
+        label=_label(block, path),
+        xp_multiplier=_positive(block, "xp_multiplier", path),
+        fixed_lives=fixed_lives,
+    )
+
+
+def _parse_modes(block: Any) -> dict[str, ModeConfig]:
+    if block is None:
+        return dict(DEFAULT_MODES)
+    if not isinstance(block, dict):
+        raise _fail("modes", "must be an object")
+    modes = {name: _parse_mode(name, value) for name, value in block.items()}
+    if DEFAULT_MODE not in modes:
+        raise _fail("modes", f"must contain the {DEFAULT_MODE!r} mode")
+    return modes
+
+
 def _parse_grid(block: dict[str, Any]) -> GridConfig:
     cols = _integer(block, "cols", "grid")
     rows = _integer(block, "rows", "grid")
@@ -255,9 +302,7 @@ def _parse_type(name: str, block: Any) -> SectorTypeConfig:
     path = f"types.{name}"
     if not isinstance(block, dict):
         raise _fail(path, "must be an object")
-    label = _require(block, "label", f"{path}.label")
-    if not isinstance(label, str):
-        raise _fail(f"{path}.label", "must be a string")
+    label = _label(block, path)
     raw_trait = _require(block, "trait", f"{path}.trait")
     try:
         trait = Trait(raw_trait)

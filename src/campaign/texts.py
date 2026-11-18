@@ -1,7 +1,7 @@
 from types import MappingProxyType
 
-HUB_HINT_LAUNCH = "Пробіл: почати падіння"
-HUB_HINT_COMPLETE = "Пробіл: повернутися в меню"
+HUB_HINT_LAUNCH = "Пробіл: почати падіння, Esc: меню"
+HUB_HINT_COMPLETE = "Пробіл або Esc: повернутися в меню"
 OPERATION_COMPLETE = "Операцію завершено: усі сектори знищено"
 
 HUB_CAPTIONS = MappingProxyType(
@@ -14,6 +14,7 @@ HUB_CAPTIONS = MappingProxyType(
         "tier_max": "Макс. рівень",
         "max_lives": "Життя",
         "mod_unlocked": "Модуль відкрито",
+        "mode": "Режим",
         "hp": "ОМ",
         "operation_complete": OPERATION_COMPLETE,
     }

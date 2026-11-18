@@ -2,7 +2,7 @@ import pytest
 
 from src.core.input import Action
 from src.core.scenes import Scene, SceneManager
-from src.core.stubs import MenuScene
+from src.menu.scene import MenuScene
 from src.strike.scene import StrikeScene
 
 
