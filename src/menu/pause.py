@@ -17,7 +17,9 @@ class PauseControl:
 
     def _pausable(self) -> bool:
         current = self.scenes.current
-        return current is not None and current.name in PAUSABLE_SCENES
+        if current is None or current.name not in PAUSABLE_SCENES:
+            return False
+        return getattr(current, "pause_allowed", True)
 
     def handle(self, pressed: set[Action]) -> bool:
         """Returns True when the pause takes this tick, so the scene must not run."""

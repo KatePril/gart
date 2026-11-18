@@ -30,7 +30,9 @@ MAX_ATTEMPTS = 1000  # safety stop for a campaign that never finishes
 class Player:
     """How the simulated player behaves; defaults describe an average player."""
 
-    gate_weights: tuple[float, ...] = (0.5, 0.35, 0.15)  # chance to take gate 1, 2, 3...
+    # Depth the player wants to reach before taking the next gate, as (depth, weight) pairs.
+    target_depths: tuple[tuple[float, float], ...] = ((1150, 0.5), (2300, 0.35), (3450, 0.15))
+    depth_spread: float = 350.0  # +- meters around the chosen target depth
     star_rate: float = 0.3  # share of stars on the path that get collected
     death_per_km: float = 0.6  # expected deaths per 1000 m of fall
     aim_spread: float = 0.2  # spread of slider stops around the window center
@@ -78,9 +80,19 @@ def _stars_per_meter(sections: list[dict]) -> float:
     return sum(len(section.get("stars", [])) for section in regular) / length
 
 
+def target_depth(rng: random.Random, player: Player) -> float:
+    depths, weights = zip(*player.target_depths, strict=True)
+    depth = rng.choices(depths, weights=weights)[0]
+    return max(0.0, depth + rng.uniform(-player.depth_spread, player.depth_spread))
+
+
 def gate_depth(rng: random.Random, game: Game, player: Player) -> float:
-    gate = rng.choices(range(len(player.gate_weights)), weights=player.gate_weights)[0]
-    return sum(rng.uniform(game.gates.min_gap, game.gates.max_gap) for _ in range(gate + 1))
+    """Depth of the first gate at or below the depth the player is aiming for."""
+    wanted, depth = target_depth(rng, player), 0.0
+    while True:
+        depth += rng.uniform(game.gates.min_gap, game.gates.max_gap)
+        if depth >= wanted:
+            return depth
 
 
 def simulate_run(rng: random.Random, game: Game, state: CampaignState, player: Player):

@@ -36,6 +36,7 @@ STRIKE_CAPTIONS = MappingProxyType(
         "source_direct": "прямий",
         "source_splash": "осколки",
         "source_explosion": "вибух",
+        "explain_title": "Чому такий шанс перехоплення",
     }
 )
 
@@ -49,6 +50,21 @@ REPORT_NO_DESTROYED = "Знищених секторів немає"
 REPORT_DESTROYED = "Знищено: {sector}. {effect}"
 REPORT_DESTRUCTION = "Руйнування: {before}% -> {after}%"
 REPORT_NO_TARGETS = "Усі сектори вже знищено, удару не було"
+
+FORECAST_LEGEND = (
+    "% на секторі — шанс, що ППО зіб'є снаряд",
+    "Генератори живлять ППО: без живлення ППО вдвічі слабша",
+    "Сині мітки — ППО, що прикриває ціль; пунктир — що знищити спершу",
+)
+FORECAST_BASE = "База: +{value}"
+FORECAST_POWERED = "ППО поруч: {count} × {each}"
+FORECAST_UNPOWERED = "ППО без живлення: {count} × {each}"
+FORECAST_NO_AIR_DEFENSE = "Поруч немає ППО"
+FORECAST_TARGET_BONUS = "Захист цілі: +{value}"
+FORECAST_TIER = "Рівень снаряда T{tier}: −{value}"
+FORECAST_TOTAL = "Разом: {value}% (від 0 до 80%)"
+FORECAST_COMMAND_LOST = "Командний центр знищено — ППО не працює"
+FORECAST_SUPPORT_TIP = "Спершу знищіть підсвічений сектор ({label}) — шанс впаде до {chance}%"
 
 TRAIT_EFFECTS = MappingProxyType(
     {

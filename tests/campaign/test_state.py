@@ -74,28 +74,34 @@ def _raw() -> dict:
 
 def test_destruction_zero_when_fresh(state, config):
     assert state.destruction == 0
-    assert destruction_percent(state.tactical_map, config.types) == 0
+    assert destruction_percent(state.tactical_map) == 0
 
 
 def test_one_fuel_depot_destroyed_in_shipped_config(state, config):
-    state.tactical_map.sector("x5y0").destroyed = True
-    assert config.types["fuel_depot"].weight == 2
-    total = sum(config.types[s.type].weight for s in state.tactical_map.sectors)
-    assert total == 92
-    assert destruction_percent(state.tactical_map, config.types) == pytest.approx(100 * 2 / 92)
+    depot = state.tactical_map.sector("x5y0")
+    depot.hp, depot.destroyed = 0.0, True
+    total = sum(s.max_hp for s in state.tactical_map.sectors)
+    assert destruction_percent(state.tactical_map) == pytest.approx(100 * depot.max_hp / total)
+
+
+def test_partial_damage_counts_towards_destruction(state):
+    bunker = state.tactical_map.sector("x0y0")
+    bunker.hp = bunker.max_hp / 2
+    total = sum(s.max_hp for s in state.tactical_map.sectors)
+    assert destruction_percent(state.tactical_map) == pytest.approx(50 * bunker.max_hp / total)
 
 
 def test_all_but_one_destroyed_is_below_100(state, config):
     for sector in state.tactical_map.sectors[1:]:
         sector.destroyed = True
-    assert destruction_percent(state.tactical_map, config.types) < 100
+    assert destruction_percent(state.tactical_map) < 100
     assert state.complete is False
 
 
 def test_all_destroyed_is_exactly_100_and_complete(state, config):
     for sector in state.tactical_map.sectors:
         sector.destroyed = True
-    assert destruction_percent(state.tactical_map, config.types) == 100.0
+    assert destruction_percent(state.tactical_map) == 100.0
     assert state.complete is True
 
 
@@ -110,7 +116,7 @@ def test_destruction_percent_is_below_100_for_tiny_remainder(config):
     state = CampaignState.new(custom)
     for sector in state.tactical_map.sectors:
         sector.destroyed = sector.type != "air_defense"
-    assert destruction_percent(state.tactical_map, custom.types) < 100.0
+    assert destruction_percent(state.tactical_map) < 100.0
 
 
 def test_update_destruction_never_lowers(state):

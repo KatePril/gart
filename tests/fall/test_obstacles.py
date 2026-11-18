@@ -209,3 +209,16 @@ def test_shaft_grows_while_falling():
     scene.body.x = 0
     scene.update(1 / 60)
     assert scene.shaft.bottom >= 1000 + 200
+
+
+def test_snapshot_keeps_the_torn_net_while_slowed():
+    scene = FallScene()
+    scene.on_enter(seed=1)
+    assert scene.snapshot()["slow_net"] is None
+    net = Obstacle(kind="net", x=0.0, top=scene.body.depth, w=12.0, h=3.0)
+    scene.field.collisions = lambda x, depth, t: [net]
+    scene._resolve_collisions()
+    assert scene.slow_net is net
+    assert scene.snapshot()["slow_net"] == net.to_dict(scene.time)
+    scene.body.slow_timer = 0
+    assert scene.snapshot()["slow_net"] is None

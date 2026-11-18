@@ -21,6 +21,7 @@ function basicLines(s, c) {
     `${c.depth}: ${s.depth.toFixed(0)} ${c.meters}`,
     `${c.xp}: ${Math.floor(s.xp)}`,
     `${c.tier}: T${s.tier} · ${s.tier_name}`,
+    `${c.band}: ${s.band_name}`,
     `${c.lives}: ${'♥'.repeat(s.lives)}${'·'.repeat(s.max_lives - s.lives)}`,
   ];
   if (s.mod.unlocked) lines.push(modLine(s, c));

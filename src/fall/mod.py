@@ -14,7 +14,7 @@ class ModConfig:
 
 
 class InvulnerabilityMod:
-    """The "Непробивність" mod: grants a short invulnerability, then recharges."""
+    """The invulnerability mod: grants a short invulnerability, then recharges."""
 
     def __init__(self, config: ModConfig, unlocked: bool) -> None:
         self.config = config

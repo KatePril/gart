@@ -2,13 +2,16 @@ import { HEIGHT, WIDTH, setupCanvas } from './canvas.js';
 import { createHud } from './hud.js';
 import { setupInput } from './input.js';
 import { readSave, writeSave } from './save.js';
+import { drawCarrier } from './art/carrier.js';
+import { BANDS } from './art/palette.js';
+import { CELL_H, CELL_W, drawSectorMap, riskColor } from './art/map.js';
+import { drawGate, drawNetDrag, drawObstacle, drawStar } from './art/shaft.js';
 
 const ctx = setupCanvas(document.getElementById('game'));
 const hud = createHud(ctx);
 const FOCUS_Y = HEIGHT * 0.35; // screen row where the camera focus depth is drawn
 
 const CONNECTING = 'Підключення...'; // shown before the server sends any text
-const OBSTACLE_COLORS = { slab: '#7b8794', beam: '#d9822b', net: '#4fa3a5' };
 
 let state = { scene: null };
 const socket = new WebSocket(`ws://${location.host}/ws`);
@@ -55,9 +58,10 @@ function drawFall(s) {
   const toX = (x) => WIDTH / 2 + x * ppm;
   const half = (s.shaft_width / 2) * ppm;
 
-  ctx.fillStyle = '#111a26';
+  const band = BANDS[Math.min(s.band, BANDS.length - 1)];
+  ctx.fillStyle = band.shaft;
   ctx.fillRect(WIDTH / 2 - half, 0, half * 2, HEIGHT);
-  ctx.fillStyle = '#3a4a5e';
+  ctx.fillStyle = band.wall;
   ctx.fillRect(WIDTH / 2 - half - 8, 0, 8, HEIGHT);
   ctx.fillRect(WIDTH / 2 + half, 0, 8, HEIGHT);
 
@@ -72,40 +76,33 @@ function drawFall(s) {
   }
   drawCheckpoints(s, toY, half, top, bottom);
 
+  const now = performance.now();
   for (const o of s.obstacles) {
-    ctx.fillStyle = OBSTACLE_COLORS[o.kind] ?? '#fff';
-    ctx.globalAlpha = o.kind === 'net' ? 0.55 : 1;
-    ctx.fillRect(toX(o.x - o.w / 2), toY(o.y), o.w * ppm, o.h * ppm);
-    ctx.globalAlpha = 1;
+    drawObstacle(ctx, o.kind, toX(o.x - o.w / 2), toY(o.y), o.w * ppm, o.h * ppm);
   }
-
   for (const g of s.gates) {
-    const gx = toX(g.x - g.w / 2);
-    ctx.fillStyle = '#2f9e6f';
-    ctx.fillRect(gx - 8, toY(g.y), 8, g.h * ppm);
-    ctx.fillRect(gx + g.w * ppm, toY(g.y), 8, g.h * ppm);
-    ctx.globalAlpha = 0.25;
-    ctx.fillRect(gx, toY(g.y), g.w * ppm, g.h * ppm);
-    ctx.globalAlpha = 1;
-    text(s.captions.gate, toX(g.x), toY(g.y) - 8, 16, '#2f9e6f', 'center');
+    drawGate(ctx, toX(g.x - g.w / 2), toY(g.y), g.w * ppm, g.h * ppm, s.captions.gate, now);
+  }
+  for (const st of s.stars) drawStar(ctx, toX(st.x), toY(st.y), now);
+  if (s.slow_net) {
+    const n = s.slow_net;
+    drawNetDrag(ctx, toX(n.x - n.w / 2), toX(n.x + n.w / 2), toY(n.y + n.h), toX(s.x), toY(s.depth));
   }
 
-  ctx.fillStyle = '#f5e663';
-  for (const st of s.stars) {
-    ctx.beginPath();
-    ctx.arc(toX(st.x), toY(st.y), 7, 0, Math.PI * 2);
-    ctx.fill();
-  }
-
-  ctx.fillStyle = s.dead ? '#e0524a' : s.slowed ? '#6fb1e8' : '#e8b04a';
-  ctx.globalAlpha = s.invulnerable && Math.floor(performance.now() / 100) % 2 ? 0.35 : 1;
-  ctx.beginPath();
-  ctx.arc(toX(s.x), toY(s.depth), s.body_radius * ppm, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.globalAlpha = 1;
+  drawCarrier(ctx, {
+    tier: s.tier,
+    x: toX(s.x),
+    y: toY(s.depth),
+    r: s.body_radius * ppm,
+    tilt: s.tilt,
+    dead: s.dead,
+    invulnerable: s.invulnerable,
+    now,
+  });
 
   hud.draw(s);
   if (s.message) text(s.message, WIDTH / 2, HEIGHT / 2, 36, '#e0524a', 'center');
+  if (s.gate_prompt) drawGatePrompt(s.gate_prompt);
 }
 
 function drawMenuItems(s) {
@@ -148,18 +145,9 @@ function drawHub(s) {
   const shown = (value) => (typeof value === 'number' ? Number(value.toFixed(1)) : value);
   text(`${c.destruction}: ${shown(s.campaign.destruction)}%`, 24, 40, 28, '#e8b04a');
 
-  const cellW = 140;
-  const cellH = 56;
-  s.campaign.sectors.forEach((sector) => {
-    const cx = 24 + sector.x * cellW;
-    const cy = 80 + sector.y * cellH;
-    const color = sector.destroyed ? '#4d6480' : '#9fb3c8';
-    const mark = sector.destroyed ? 'X' : `${c.hp} ${shown(sector.hp)}`;
-    text(s.labels[sector.type] ?? sector.type, cx, cy, 14, color);
-    text(mark, cx, cy + 20, 14, color);
-  });
+  drawSectorMap(ctx, 24, 64, { sectors: s.campaign.sectors, labels: s.labels, grid: s.grid });
 
-  const infoX = 24 + s.grid.cols * cellW + 40;
+  const infoX = 24 + s.grid.cols * CELL_W + 40;
   const lines = [
     `${c.attempts}: ${stats.attempts}`,
     `${c.strikes}: ${stats.strikes}`,
@@ -256,25 +244,20 @@ function drawStrike(s) {
     '#e8b04a',
   );
 
-  const cellW = 140;
-  const cellH = 56;
-  s.campaign.sectors.forEach((sector) => {
-    const cx = 24 + sector.x * cellW;
-    const cy = 90 + sector.y * cellH;
-    const isCursor = sector.id === s.cursor_id;
-    const isTarget = sector.id === s.target_id;
-    const color = sector.destroyed ? '#4d6480' : isCursor ? '#f5e663' : isTarget ? '#e0524a' : '#9fb3c8';
-    const mark = sector.destroyed ? 'X' : `${c.hp} ${shown(sector.hp)}`;
-    const edge = isCursor ? ['>', '<'] : isTarget ? ['[', ']'] : ['', ''];
-    text(`${edge[0]}${s.labels[sector.type] ?? sector.type}${edge[1]}`, cx, cy, 14, color);
-    text(mark, cx, cy + 20, 14, color);
-    if (!sector.destroyed && s.forecast[sector.id] !== undefined) {
-      const percent = Math.round(s.forecast[sector.id] * 100);
-      text(`${c.forecast}: ${percent}%`, cx, cy + 36, 14, color);
-    }
-  });
+  drawSectorMap(ctx, 24, 76, {
+    sectors: s.campaign.sectors,
+    labels: s.labels,
+    grid: s.grid,
+    forecast: s.forecast,
+    cursorId: s.cursor_id,
+    targetId: s.target_id,
+    slider: s.slider,
+    coveringIds: s.explanation?.covering_ids,
+    tipId: s.explanation?.tip_id,
+  }, performance.now());
+  if (s.explanation) drawExplanation(s, 24 + s.grid.cols * CELL_W + 24, 96);
 
-  const infoY = 90 + s.grid.rows * cellH + 30;
+  const infoY = 76 + s.grid.rows * CELL_H + 30;
   if (s.cursor_id) text(`${c.cursor}: ${name(s.cursor_id)}`, 24, infoY, 22);
   if (s.target_id) text(`${c.target}: ${name(s.target_id)}`, 24, infoY + 32, 22);
   if (s.phase === 'aim_x' || s.phase === 'aim_y') {
@@ -289,10 +272,53 @@ function drawStrike(s) {
       text(`${c.intercept_chance}: ${percent}%   ${result}`, 24, infoY + 96, 22, '#e8b04a');
     }
     const linesY = infoY + 130;
-    drawReport(s.report, c, name, shown, 24 + s.grid.cols * 140 + 40, linesY - 16 - 4);
+    drawReport(s.report, c, name, shown, 24 + s.grid.cols * CELL_W + 40, linesY - 16 - 4);
     drawReportLines(s.report.lines, 24, linesY, HEIGHT - 30 - 22 - 4);
   }
   text(s.hint, 24, HEIGHT - 30, 22);
+}
+
+// Splits `str` into lines of at most `width` characters, breaking at spaces.
+function wrap(str, width) {
+  const lines = [''];
+  for (const word of str.split(' ')) {
+    const last = lines[lines.length - 1];
+    if (last && last.length + word.length + 1 > width) lines.push(word);
+    else lines[lines.length - 1] = last ? `${last} ${word}` : word;
+  }
+  return lines;
+}
+
+const EXPLAIN_WIDTH = 30; // characters per line in the panel right of the map
+
+function drawExplanation(s, x, y) {
+  const e = s.explanation;
+  let line = y;
+  const write = (str, color, size = 16) => {
+    for (const part of wrap(str, EXPLAIN_WIDTH)) {
+      text(part, x, line, size, color);
+      line += size + 6;
+    }
+  };
+  write(s.captions.explain_title, '#e8b04a', 18);
+  e.lines.forEach((entry, i) => write(entry, i === e.lines.length - 1 ? riskColor(e.chance) : '#9fb3c8'));
+  if (e.tip) {
+    line += 6;
+    write(e.tip, '#5fe0a0');
+  }
+  line += 10;
+  s.legend.forEach((entry) => write(entry, '#4d6480', 14));
+}
+
+function drawGatePrompt(p) {
+  ctx.fillStyle = 'rgba(5, 7, 10, 0.8)';
+  ctx.fillRect(WIDTH / 2 - 300, HEIGHT / 2 - 90, 600, 180);
+  ctx.strokeStyle = '#2f9e6f';
+  ctx.lineWidth = 2;
+  ctx.strokeRect(WIDTH / 2 - 300, HEIGHT / 2 - 90, 600, 180);
+  text(p.title, WIDTH / 2, HEIGHT / 2 - 40, 36, '#2f9e6f', 'center');
+  text(p.power, WIDTH / 2, HEIGHT / 2 + 10, 24, '#e8b04a', 'center');
+  text(p.hint, WIDTH / 2, HEIGHT / 2 + 55, 20, '#9fb3c8', 'center');
 }
 
 function drawPause(p) {

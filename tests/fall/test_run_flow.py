@@ -32,9 +32,18 @@ def fly_to_gate(session, fall):
     for _ in range(MAX_TICKS):
         if session.scenes.current.name != "fall":
             return
+        if fall.gate_prompt is not None:
+            confirm_launch(session)
+            continue
         steer_towards_gate(session, fall)
         session.advance(STEP)
     pytest.fail("never reached a launch gate")
+
+
+def confirm_launch(session):
+    session.input.key_down("Space")
+    session.advance(STEP)
+    session.input.key_up("Space")
 
 
 def test_full_fall_ends_in_strike_with_run_result():
@@ -44,8 +53,8 @@ def test_full_fall_ends_in_strike_with_run_result():
     snap = session.scenes.snapshot()
     assert snap["scene"] == "strike"
     result = snap["run_result"]
-    assert 800 <= result["depth"] <= 1504
-    assert result["xp"] >= 80  # passive XP alone: 1 per 10 m
+    assert 250 <= result["depth"] <= 404  # the first gate
+    assert result["xp"] >= 25  # passive XP alone: 1 per 10 m
     assert result["tier"] <= 2  # default tier_max
     assert result["lives_left"] == 3
     assert result["power"] == pytest.approx(
