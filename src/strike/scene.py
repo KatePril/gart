@@ -1,6 +1,6 @@
 import math
 import random
-from dataclasses import asdict
+from dataclasses import asdict, replace
 from enum import StrEnum
 from typing import Any
 
@@ -10,11 +10,13 @@ from src.core.input import Action
 from src.core.scenes import Scene
 from src.fall.run_result import RunResult
 from src.strike import interception, resolution, texts
-from src.strike.aiming import Slider, aim_window, impact_cell
+from src.strike.aim import Bounds, accuracy, aim_bounds, impact_point, place_mark
+from src.strike.aiming import Slider
 from src.strike.config import MilestoneConfig, StrikeConfig
 from src.strike.forecast import forecast
 from src.strike.insight import insight
 from src.strike.map import Sector
+from src.strike.regions import Point, Region, region_at, regions_for
 from src.strike.report import report_lines
 from src.strike.resolution import StrikeReport
 
@@ -66,9 +68,11 @@ class StrikeScene(Scene):
         configs: ConfigLoader | None = None,
         state: CampaignState | None = None,
         rng: random.Random | None = None,
+        mark_rng: random.Random | None = None,
     ) -> None:
         super().__init__()
-        self.rng = rng or random.Random()
+        self.rng = rng or random.Random()  # interception rolls
+        self.mark_rng = mark_rng or random.Random()  # where the aim mark appears
         self.configs = configs or ConfigLoader()
         self.config = StrikeConfig.from_dict(self.configs.load("sectors.json"))
         self.state = state or CampaignState.new(self.config)
@@ -83,6 +87,17 @@ class StrikeScene(Scene):
         self.new_milestones: list[MilestoneConfig] = []
         self.slider_x = Slider()
         self.slider_y = Slider()
+        self.mark: Point | None = None
+        self.accuracy: float | None = None
+        self.impact: Point | None = None
+
+    def _region(self, sector_id: str) -> Region:
+        return regions_for(self.state.tactical_map)[sector_id]
+
+    def _bounds(self) -> Bounds:
+        cols, rows = self.state.tactical_map.cols, self.state.tactical_map.rows
+        window = self.config.aiming.window_cells
+        return aim_bounds(self._region(self.target_id), window, cols, rows)
 
     def _selectable(self) -> list[Sector]:
         return [sector for sector in self.state.tactical_map.sectors if not sector.destroyed]
@@ -121,6 +136,7 @@ class StrikeScene(Scene):
     def _confirm(self) -> None:
         if self.phase is Phase.SELECT:
             self.target_id = self.cursor_id
+            self.mark = place_mark(self._region(self.target_id), self.mark_rng)
             self.phase = Phase.AIM_X
         elif self.phase is Phase.AIM_X:
             self.slider_x.stop()
@@ -132,17 +148,13 @@ class StrikeScene(Scene):
             self.manager.switch("hub")
 
     def _resolve(self) -> None:
-        target = self.state.tactical_map.sector(self.target_id)
-        cx, cy = impact_cell(
-            target, self.slider_x.p, self.slider_y.p, self.config.grid, self.config.aiming
-        )
+        regions = regions_for(self.state.tactical_map)
+        self.impact = impact_point(self._bounds(), self.slider_x.p, self.slider_y.p)
+        impact_id = region_at(regions, self.impact) or self.target_id
+        self.accuracy = accuracy(regions[self.target_id], self.mark, self.impact)
+        aimed = replace(self.run_result, power=self.run_result.power * self.accuracy)
         self.report = resolution.resolve_strike(
-            self.state.tactical_map,
-            self.target_id,
-            self.state.tactical_map.at(cx, cy).id,
-            self.run_result,
-            self.config,
-            self.rng,
+            self.state.tactical_map, self.target_id, impact_id, aimed, self.config, self.rng
         )
         self.state.update_destruction(self.report.destruction_after)
         self.new_milestones = self.state.apply_milestones(self.config.milestones)
@@ -204,11 +216,15 @@ class StrikeScene(Scene):
     def _windows(self) -> tuple[list[float] | None, list[float] | None]:
         if self.target_id is None:
             return None, None
-        target = self.state.tactical_map.sector(self.target_id)
-        window = self.config.aiming.window_cells
-        x_window = aim_window(target.x, self.config.grid.cols, window)
-        y_window = aim_window(target.y, self.config.grid.rows, window)
+        x_window, y_window = self._bounds()
         return list(x_window), list(y_window)
+
+    def _aim_snapshot(self) -> dict[str, Any]:
+        return {
+            "mark": list(self.mark) if self.mark else None,
+            "impact": list(self.impact) if self.impact else None,
+            "accuracy": self.accuracy,
+        }
 
     def _active_axis(self) -> str | None:
         if self.phase is Phase.AIM_X:
@@ -244,6 +260,7 @@ class StrikeScene(Scene):
                 "active": self._active_axis(),
             },
             "forecast": self._forecast(),
+            "aim": self._aim_snapshot(),
             "explanation": self._explanation(),
             "insight": self._insight(),
             "legend": list(texts.FORECAST_LEGEND),

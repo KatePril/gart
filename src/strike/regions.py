@@ -148,8 +148,34 @@ def area(polygon: list[Point]) -> float:
     )) / 2
 
 
+_CACHE: dict[tuple, dict[str, Region]] = {}
+
+
+def regions_for(tactical_map: TacticalMap) -> dict[str, Region]:
+    """Regions of this layout, built once: they depend only on positions and max HP."""
+    key = (tactical_map.cols, tactical_map.rows,
+           tuple((s.id, s.x, s.y, s.max_hp) for s in tactical_map.sectors))
+    if key not in _CACHE:
+        _CACHE[key] = build_regions(tactical_map)
+    return _CACHE[key]
+
+
+def contains(polygon: tuple[Point, ...], point: Point) -> bool:
+    """Point-in-polygon by ray casting."""
+    px, py = point
+    hit = False
+    for (x0, y0), (x1, y1) in zip(polygon, polygon[-1:] + polygon[:-1], strict=True):
+        if (y0 > py) != (y1 > py) and px < (x1 - x0) * (py - y0) / (y1 - y0) + x0:
+            hit = not hit
+    return hit
+
+
+def region_at(regions: dict[str, Region], point: Point) -> str | None:
+    return next((sid for sid, region in regions.items() if contains(region.polygon, point)), None)
+
+
 def regions_payload(tactical_map: TacticalMap) -> dict[str, object]:
-    regions = build_regions(tactical_map)
+    regions = regions_for(tactical_map)
     return {
         "cols": tactical_map.cols,
         "rows": tactical_map.rows,

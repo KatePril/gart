@@ -61,11 +61,14 @@ class GameSession:
         master = random.Random(seed)
         hub_rng = random.Random(master.randrange(SEED_LIMIT))
         interception_rng = random.Random(master.randrange(SEED_LIMIT))
+        mark_rng = random.Random(master.randrange(SEED_LIMIT))
         self.config = StrikeConfig.from_dict(configs.load("sectors.json"))
         self.campaign = CampaignState.new(self.config)
         self.saves = SaveTracker()
         self.hub = HubScene(configs=configs, state=self.campaign, rng=hub_rng)
-        self.strike = StrikeScene(configs=configs, state=self.campaign, rng=interception_rng)
+        self.strike = StrikeScene(
+            configs=configs, state=self.campaign, rng=interception_rng, mark_rng=mark_rng
+        )
         self.menu = MenuScene(configs=configs, state=self.campaign)
         self.scenes.register(self.menu)
         self.scenes.register(self.hub)
