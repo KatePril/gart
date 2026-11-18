@@ -1,6 +1,6 @@
 {
-  "min_gap": 800,
-  "max_gap": 1500,
+  "min_gap": 250,
+  "max_gap": 400,
   "width": 10.0,
   "height": 4.0,
   "clear_margin": 8.0

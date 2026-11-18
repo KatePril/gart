@@ -1,5 +1,6 @@
 import pytest
 
+from src.core.input import Action
 from src.fall.progress import RunProgress
 from src.fall.scene import FallScene
 
@@ -27,10 +28,12 @@ def kill(scene):
 
 
 def teleport(scene, depth):
-    """Jumps to `depth` and ticks once, ignoring whatever obstacle is there."""
+    """Jumps to `depth` and ticks once, ignoring whatever obstacle or gate is there."""
     scene.invulnerable = 999.0
     scene.body.depth = depth
     scene.update(STEP)
+    if scene.gate_prompt is not None:
+        scene.handle_input({Action.PAUSE}, 0)  # decline the launch, keep falling
     scene.invulnerable = 0.0
 
 

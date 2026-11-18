@@ -2,6 +2,9 @@ from types import MappingProxyType
 
 MSG_RESPAWN = "Носій знищено — повернення на чекпоінт"
 MSG_RUN_OVER = "Останнє життя втрачено — забіг спочатку"
+GATE_TITLE = "Ворота пуску"
+GATE_POWER = "Потужність удару: {power:.0f} (рівень T{tier})"
+GATE_HINT = "Пробіл: вийти на удар · Esc: падати далі"
 
 HUD_CAPTIONS = MappingProxyType(
     {
@@ -26,5 +29,6 @@ HUD_CAPTIONS = MappingProxyType(
         "speed_unit": "м/с",
         "seconds": "с",
         "gate": "ПУСК",
+        "band": "Ярус",
     }
 )

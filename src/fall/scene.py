@@ -5,10 +5,11 @@ from src.core.configs import ConfigLoader
 from src.core.input import Action
 from src.core.scenes import Scene
 from src.fall import texts
+from src.fall.bands import DepthBands
 from src.fall.camera import Camera, CameraConfig
-from src.fall.gates import GateConfig, GateTrack
+from src.fall.gates import Gate, GateConfig, GateTrack
 from src.fall.mod import InvulnerabilityMod, ModConfig
-from src.fall.obstacles import ObstacleConfig, ObstacleField
+from src.fall.obstacles import Obstacle, ObstacleConfig, ObstacleField
 from src.fall.physics import FallBody, PhysicsConfig
 from src.fall.progress import ProgressConfig, RunProgress
 from src.fall.run_result import RunResult
@@ -29,6 +30,7 @@ class FallScene(Scene):
         self.physics_config = PhysicsConfig.from_dict(data)
         self.camera_config = CameraConfig.from_dict(data.get("camera", {}))
         self.mod_config = ModConfig.from_dict(data.get("mod", {}))
+        self.bands = DepthBands.from_dict(self.configs.load("bands.json"))
         self.obstacle_config = ObstacleConfig.from_dict(
             self.configs.load("obstacles.json")
         )
@@ -66,6 +68,9 @@ class FallScene(Scene):
         self.dead = False
         self.death_timer = 0.0
         self.invulnerable = 0.0
+        self.slow_net: Obstacle | None = None  # the net the carrier tore through
+        self.gate_prompt: Gate | None = None  # gate entered, waiting for the player's choice
+        self.declined_gate: Gate | None = None
         self.mod = InvulnerabilityMod(self.mod_config, self.mod_unlocked)
         self._extend_shaft()
 
@@ -94,12 +99,21 @@ class FallScene(Scene):
         self.seed = seed
         self._reset()
 
+    @property
+    def pause_allowed(self) -> bool:
+        return self.gate_prompt is None  # Esc answers the gate prompt instead
+
     def handle_input(self, pressed: set[Action], axis: int) -> None:
         self.axis = axis
+        if self.gate_prompt is not None:
+            self._answer_gate(pressed)
+            return
         if Action.MOD in pressed and not self.dead:
             self.invulnerable = max(self.invulnerable, self.mod.activate())
 
     def update(self, dt: float) -> None:
+        if self.gate_prompt is not None:
+            return  # the fall is frozen while the player decides
         if self.dead:
             self.death_timer -= dt
             if self.death_timer <= 0:
@@ -119,8 +133,25 @@ class FallScene(Scene):
         if picked:
             self.progress.add_stars(len(picked))
         self._resolve_collisions()
-        if not self.dead and self.gates.hit(self.body.x, self.body.depth):
+        if not self.dead:
+            self._check_gate()
+
+    def _check_gate(self) -> None:
+        gate = self.gates.hit(self.body.x, self.body.depth)
+        if gate is not None and gate != self.declined_gate:
+            self.gate_prompt = gate
+
+    def _answer_gate(self, pressed: set[Action]) -> None:
+        if Action.CONFIRM in pressed:
             self._launch()
+        elif Action.PAUSE in pressed:
+            self.declined_gate, self.gate_prompt = self.gate_prompt, None
+
+    def _gate_snapshot(self) -> dict[str, str] | None:
+        if self.gate_prompt is None:
+            return None
+        power = texts.GATE_POWER.format(power=self.progress.power, tier=self.progress.tier)
+        return {"title": texts.GATE_TITLE, "power": power, "hint": texts.GATE_HINT}
 
     def build_result(self) -> RunResult:
         return RunResult(
@@ -152,6 +183,12 @@ class FallScene(Scene):
                     return
             elif obstacle.kind == "net":
                 self.body.apply_slow(cfg.net_slow_factor, cfg.net_slow_duration)
+                self.slow_net = obstacle
+
+    def _slow_net_snapshot(self) -> dict[str, Any] | None:
+        if self.slow_net is None or self.body.slow_timer <= 0:
+            return None
+        return self.slow_net.to_dict(self.time)
 
     def _die(self) -> None:
         self.dead = True
@@ -185,6 +222,8 @@ class FallScene(Scene):
             "depth": self.body.depth,
             "x": self.body.x,
             "tilt": self.body.vx / self.physics_config.lateral_max_speed,
+            "band": self.bands.index_at(self.body.depth),
+            "band_name": self.bands.name_at(self.body.depth),
             "speed": self.body.speed,
             "slowed": self.body.slow_timer > 0,
             "dead": self.dead,
@@ -195,6 +234,8 @@ class FallScene(Scene):
             "checkpoint": self.checkpoint,
             "run_over": self.dead and self.lives <= 0,
             "message": self._message(),
+            "gate_prompt": self._gate_snapshot(),
+            "slow_net": self._slow_net_snapshot(),
             "checkpoint_interval": self.physics_config.checkpoint_interval,
             "captions": dict(texts.HUD_CAPTIONS),
             "camera_y": self.camera.y,

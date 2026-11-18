@@ -24,11 +24,11 @@
   },
   "aiming": { "window_cells": 2.0, "sweep_time": 1.2 },
   "types": {
-    "air_defense":    { "label": "ППО",       "hp": 400,  "weight": 3,  "armor": 0.0,  "interception_bonus": 0.0, "trait": "air_cover" },
-    "fuel_depot":     { "label": "Склад ПММ", "hp": 270,  "weight": 2,  "armor": 0.0,  "interception_bonus": 0.0, "trait": "explosion", "explosion_damage": 600 },
-    "generator":      { "label": "Генератор", "hp": 550, "weight": 3,  "armor": 0.0,  "interception_bonus": 0.0, "trait": "power_supply" },
-    "bunker":         { "label": "Бункер",    "hp": 1100, "weight": 4,  "armor": 0.75, "interception_bonus": 0.0, "trait": "none" },
-    "command_center": { "label": "КЦ",        "hp": 2700, "weight": 10, "armor": 0.0,  "interception_bonus": 0.10, "trait": "command" }
+    "air_defense":    { "label": "ППО",       "hp": 440,  "weight": 3,  "armor": 0.0,  "interception_bonus": 0.0, "trait": "air_cover" },
+    "fuel_depot":     { "label": "Склад ПММ", "hp": 300,  "weight": 2,  "armor": 0.0,  "interception_bonus": 0.0, "trait": "explosion", "explosion_damage": 600 },
+    "generator":      { "label": "Генератор", "hp": 600, "weight": 3,  "armor": 0.0,  "interception_bonus": 0.0, "trait": "power_supply" },
+    "bunker":         { "label": "Бункер",    "hp": 1200, "weight": 4,  "armor": 0.75, "interception_bonus": 0.0, "trait": "none" },
+    "command_center": { "label": "КЦ",        "hp": 3000, "weight": 10, "armor": 0.0,  "interception_bonus": 0.10, "trait": "command" }
   },
   "layout": [
     ["bunker",     "air_defense", "command_center", "air_defense", "bunker",     "fuel_depot"],

@@ -29,11 +29,17 @@ def test_hp_scale_returns_a_scaled_copy(game):
         assert scaled.strike.types[name].armor == kind.armor
 
 
-@pytest.mark.parametrize("gate", [0, 1, 2])
-def test_gate_depth_matches_the_chosen_gate(game, gate):
-    weights = tuple(1.0 if index == gate else 0.0 for index in range(3))
-    depth = balance.gate_depth(random.Random(3), game, Player(gate_weights=weights))
-    assert (gate + 1) * game.gates.min_gap <= depth <= (gate + 1) * game.gates.max_gap
+@pytest.mark.parametrize("wanted", [0.0, 400.0, 2000.0])
+def test_player_exits_at_the_first_gate_after_the_wanted_depth(game, wanted):
+    player = Player(target_depths=((wanted, 1.0),), depth_spread=0.0)
+    depth = balance.gate_depth(random.Random(3), game, player)
+    assert wanted <= depth <= wanted + game.gates.max_gap
+
+
+def test_target_depth_stays_around_the_preferred_depths():
+    player = Player(target_depths=((1000, 1.0),), depth_spread=100.0)
+    rng = random.Random(1)
+    assert all(900 <= balance.target_depth(rng, player) <= 1100 for _ in range(50))
 
 
 def test_run_reaches_the_gate_with_capped_tier(game, state):

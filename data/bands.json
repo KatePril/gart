@@ -1,0 +1,9 @@
+{
+  "bands": [
+    { "name": "Ствол", "from_depth": 0 },
+    { "name": "Арматура", "from_depth": 500 },
+    { "name": "Машинний ярус", "from_depth": 1200 },
+    { "name": "Оборонний ярус", "from_depth": 2000 },
+    { "name": "Ядро", "from_depth": 3000 }
+  ]
+}
