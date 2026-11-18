@@ -4,6 +4,7 @@ from typing import Any
 from src.core.configs import ConfigLoader
 from src.core.input import Action
 from src.core.scenes import Scene
+from src.fall import texts
 from src.fall.camera import Camera, CameraConfig
 from src.fall.gates import GateConfig, GateTrack
 from src.fall.mod import InvulnerabilityMod, ModConfig
@@ -172,6 +173,11 @@ class FallScene(Scene):
         self.invulnerable = self.physics_config.respawn_invulnerability
         self._extend_shaft()
 
+    def _message(self) -> str | None:
+        if not self.dead:
+            return None
+        return texts.MSG_RUN_OVER if self.lives <= 0 else texts.MSG_RESPAWN
+
     def snapshot(self) -> dict[str, Any]:
         view_top = self.camera.y - VIEW_ABOVE
         view_bottom = self.camera.y + VIEW_BELOW
@@ -187,6 +193,9 @@ class FallScene(Scene):
             "max_lives": self.max_lives,
             "checkpoint": self.checkpoint,
             "run_over": self.dead and self.lives <= 0,
+            "message": self._message(),
+            "checkpoint_interval": self.physics_config.checkpoint_interval,
+            "captions": dict(texts.HUD_CAPTIONS),
             "camera_y": self.camera.y,
             "shaft_width": self.physics_config.shaft_width,
             "pixels_per_meter": self.camera_config.pixels_per_meter,
@@ -204,6 +213,8 @@ class FallScene(Scene):
             ],
             "xp": self.progress.xp,
             "tier": self.progress.tier,
+            "tier_name": self.progress.tier_name,
+            "next_tier_xp": self.progress.next_tier_xp,
             "power": self.progress.power,
             "stars_collected": self.progress.stars,
         }
