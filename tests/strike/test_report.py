@@ -27,7 +27,7 @@ def run(power):
     )
 
 
-def lines_for(power, rng_value, target="x5y0", impact="x5y0"):
+def lines_for(power, rng_value, target="x4y0", impact="x4y0"):
     config, tactical_map, labels = setup()
     report = resolve_strike(
         tactical_map, target, impact, run(power), config, FixedRng(rng_value)
@@ -40,7 +40,7 @@ def test_destroying_strike_names_impact_destroyed_sectors_and_percent():
     text = "\n".join(lines)
     assert report.destroyed
     assert labels["fuel_depot"] in lines[1]
-    assert "x5y0" in lines[1]
+    assert "x4y0" in lines[1]
     for sector_id in report.destroyed:
         assert sector_id in text
     assert f"{round(report.destruction_after, 1):g}%" in lines[-1]

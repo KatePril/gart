@@ -129,7 +129,7 @@ def choose_target(state: CampaignState, game: Game, tier: int) -> Sector:
 
     def score(sector: Sector) -> float:
         chance = interception.chance(state.tactical_map, game.strike, sector, tier)
-        return (1 - chance) * game.strike.types[sector.type].weight
+        return (1 - chance) * sector.max_hp
 
     return max(alive, key=score)
 

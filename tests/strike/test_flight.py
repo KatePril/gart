@@ -72,19 +72,18 @@ def test_paths_go_from_each_origin_to_the_target(tactical_map):
 
 
 def test_interception_takes_the_safest_equal_path(tactical_map, config):
-    target = tactical_map.sector("x2y2")
+    target = tactical_map.sector("x2y2")  # through the top it would pass four air defenses
     assert interception.safest_path(tactical_map, config, target) == [(0, 2), (1, 2), (2, 2)]
 
 
 def test_air_defense_on_the_path_adds_to_the_chance(tactical_map, config):
-    target = tactical_map.sector("x2y2")
-    near_only = {"x1y1", "x2y1", "x3y1"}  # within one cell of the target
+    target = tactical_map.sector("x3y2")
     ids = {s.id for s in interception.covering(tactical_map, config, target)}
-    assert near_only <= ids and len(ids) > len(near_only)
+    assert ids == {"x3y1", "x3y0"}  # x3y1 is next to the target, x3y0 only on the path
 
 
 def test_destroyed_air_defense_clears_the_corridor(tactical_map, config):
-    target = tactical_map.sector("x2y2")
+    target = tactical_map.sector("x3y2")
     before = interception.chance(tactical_map, config, target, 0)
-    destroy(tactical_map, "x0y3")
+    destroy(tactical_map, "x3y0")
     assert interception.chance(tactical_map, config, target, 0) < before

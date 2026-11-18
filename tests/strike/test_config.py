@@ -74,8 +74,7 @@ def test_shipped_data_map():
     assert [
         counts[name]
         for name in ("air_defense", "fuel_depot", "generator", "bunker", "command_center")
-    ] == [8, 10, 6, 5, 1]
-    assert sum(config.types[sector.type].weight for sector in sectors) == 92
+    ] == [8, 12, 3, 6, 1]
     for sector in sectors:
         hp = config.types[sector.type].hp
         assert sector.hp == sector.max_hp == hp
@@ -140,8 +139,6 @@ def test_two_command_centers():
     [
         (["types", "bunker", "hp"], 0),
         (["types", "bunker", "hp"], -5),
-        (["types", "bunker", "weight"], 0),
-        (["types", "bunker", "weight"], -1),
         (["types", "bunker", "armor"], 1.5),
         (["types", "bunker", "armor"], -0.1),
         (["types", "bunker", "interception_bonus"], -1),

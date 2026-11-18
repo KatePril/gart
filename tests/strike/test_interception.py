@@ -80,8 +80,8 @@ def shipped():
 def test_shipped_command_center_values_at_tier_zero(shipped):
     tactical_map, config = shipped
     command = next(s for s in tactical_map.sectors if s.type == "command_center")
-    assert interception.raw_chance(tactical_map, config, command, 0) == pytest.approx(0.90)
-    assert interception.chance(tactical_map, config, command, 0) == pytest.approx(0.8)
+    assert interception.raw_chance(tactical_map, config, command, 0) == pytest.approx(0.75)
+    assert interception.chance(tactical_map, config, command, 0) == pytest.approx(0.75)
 
 
 @pytest.mark.parametrize("tier", range(5))
