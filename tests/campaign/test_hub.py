@@ -135,7 +135,16 @@ def test_snapshot_contents():
     manager, _ = build()
     snap = manager.snapshot()
     assert snap["scene"] == "hub"
-    assert set(snap) == {"scene", "campaign", "complete", "grid", "labels", "captions", "hint"}
+    assert set(snap) == {
+        "scene",
+        "campaign",
+        "complete",
+        "grid",
+        "labels",
+        "mode_label",
+        "captions",
+        "hint",
+    }
     json.dumps(snap)
     assert snap["grid"] == {"cols": 6, "rows": 5}
     assert snap["complete"] is False

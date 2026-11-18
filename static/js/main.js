@@ -117,6 +117,7 @@ function drawHub(s) {
     `${c.tier_max}: ${s.campaign.tier_max}`,
     `${c.max_lives}: ${s.campaign.max_lives}`,
     `${c.mod_unlocked}: ${s.campaign.mod_unlocked ? '+' : '-'}`,
+    `${c.mode}: ${s.mode_label}`,
   ];
   lines.forEach((line, i) => text(line, infoX, 100 + i * 32, 20));
   if (s.complete) text(c.operation_complete, 24, HEIGHT - 80, 28, '#2f9e6f');

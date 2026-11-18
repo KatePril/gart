@@ -36,13 +36,8 @@ class HubScene(Scene):
 
     def _launch(self, manager: SceneManager) -> None:
         self.state.record_launch()
-        manager.switch(
-            "fall",
-            tier_max=self.state.tier_max,
-            max_lives=self.state.max_lives,
-            mod_unlocked=self.state.mod_unlocked,
-            seed=self.rng.randrange(SEED_LIMIT),
-        )
+        params = self.state.fall_params(self.config)
+        manager.switch("fall", seed=self.rng.randrange(SEED_LIMIT), **params)
 
     def snapshot(self) -> dict[str, Any]:
         complete = self.state.complete
@@ -51,6 +46,7 @@ class HubScene(Scene):
             "complete": complete,
             "grid": {"cols": self.state.tactical_map.cols, "rows": self.state.tactical_map.rows},
             "labels": {name: kind.label for name, kind in self.config.types.items()},
+            "mode_label": self.config.modes[self.state.mode].label,
             "captions": dict(texts.HUB_CAPTIONS),
             "hint": texts.HUB_HINT_COMPLETE if complete else texts.HUB_HINT_LAUNCH,
         }

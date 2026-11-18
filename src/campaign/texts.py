@@ -14,6 +14,7 @@ HUB_CAPTIONS = MappingProxyType(
         "tier_max": "Макс. рівень",
         "max_lives": "Життя",
         "mod_unlocked": "Модуль відкрито",
+        "mode": "Режим",
         "hp": "ОМ",
         "operation_complete": OPERATION_COMPLETE,
     }
