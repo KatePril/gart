@@ -1,6 +1,7 @@
 import { HEIGHT, WIDTH, setupCanvas } from './canvas.js';
 import { createHud } from './hud.js';
 import { setupInput } from './input.js';
+import { readSave, writeSave } from './save.js';
 
 const ctx = setupCanvas(document.getElementById('game'));
 const hud = createHud(ctx);
@@ -10,7 +11,13 @@ const OBSTACLE_COLORS = { slab: '#7b8794', beam: '#d9822b', net: '#4fa3a5' };
 
 let state = { scene: null };
 const socket = new WebSocket(`ws://${location.host}/ws`);
-socket.addEventListener('message', (e) => { state = JSON.parse(e.data); });
+socket.addEventListener('open', () => {
+  socket.send(JSON.stringify({ type: 'load', state: readSave() }));
+});
+socket.addEventListener('message', (e) => {
+  state = JSON.parse(e.data);
+  if (state.save) writeSave(state.save);
+});
 
 setupInput((msg) => {
   if (socket.readyState === WebSocket.OPEN) socket.send(JSON.stringify(msg));

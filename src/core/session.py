@@ -5,6 +5,7 @@ import random
 import time
 from typing import Any
 
+from src.campaign.save import SaveTracker, restore
 from src.campaign.scene import SEED_LIMIT, HubScene
 from src.campaign.state import CampaignState
 from src.core.configs import ConfigLoader
@@ -58,14 +59,18 @@ class GameSession:
         master = random.Random(seed)
         hub_rng = random.Random(master.randrange(SEED_LIMIT))
         interception_rng = random.Random(master.randrange(SEED_LIMIT))
-        state = CampaignState.new(StrikeConfig.from_dict(configs.load("sectors.json")))
+        self.config = StrikeConfig.from_dict(configs.load("sectors.json"))
+        self.campaign = CampaignState.new(self.config)
+        self.saves = SaveTracker()
+        self.hub = HubScene(configs=configs, state=self.campaign, rng=hub_rng)
+        self.strike = StrikeScene(configs=configs, state=self.campaign, rng=interception_rng)
         self.scenes.register(MenuScene())
-        self.scenes.register(HubScene(configs=configs, state=state, rng=hub_rng))
+        self.scenes.register(self.hub)
         if dev_run_result is None:
             self.scenes.register(FallScene(configs))
         else:
             self.scenes.register(DevFallScene(dev_run_result))
-        self.scenes.register(StrikeScene(configs=configs, state=state, rng=interception_rng))
+        self.scenes.register(self.strike)
         self.scenes.switch("menu")
         self.loop = FixedStepLoop(self._tick)
 
@@ -82,10 +87,29 @@ class GameSession:
             self.input.key_up(code)
         elif kind == "release_all":
             self.input.release_all()
+        elif kind == "load":
+            self.load_campaign(message.get("state"))
+
+    def load_campaign(self, data: Any) -> None:
+        if self.saves.ready:
+            return  # only the first save sent by the client is accepted
+        saved = restore(data, self.config)
+        if saved is not None:
+            self._use_campaign(saved)
+        self.saves.start(saved)
+
+    def _use_campaign(self, campaign: CampaignState) -> None:
+        self.campaign = campaign
+        self.hub.state = campaign
+        self.strike.state = campaign
 
     def advance(self, delta_time: float) -> dict[str, Any]:
         self.loop.advance(delta_time)
-        return self.scenes.snapshot()
+        snapshot = self.scenes.snapshot()
+        save = self.saves.changes(self.campaign)
+        if save is not None:
+            snapshot["save"] = save
+        return snapshot
 
     async def run(self, receive, send) -> None:
         async def reader() -> None:
