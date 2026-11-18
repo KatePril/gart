@@ -6,6 +6,7 @@ from src.core.input import Action
 from src.core.scenes import Scene
 from src.fall.camera import Camera, CameraConfig
 from src.fall.gates import GateConfig, GateTrack
+from src.fall.mod import InvulnerabilityMod, ModConfig
 from src.fall.obstacles import ObstacleConfig, ObstacleField
 from src.fall.physics import FallBody, PhysicsConfig
 from src.fall.progress import ProgressConfig, RunProgress
@@ -26,6 +27,7 @@ class FallScene(Scene):
         data = self.configs.load("physics.json")
         self.physics_config = PhysicsConfig.from_dict(data)
         self.camera_config = CameraConfig.from_dict(data.get("camera", {}))
+        self.mod_config = ModConfig.from_dict(data.get("mod", {}))
         self.obstacle_config = ObstacleConfig.from_dict(
             self.configs.load("obstacles.json")
         )
@@ -63,6 +65,7 @@ class FallScene(Scene):
         self.dead = False
         self.death_timer = 0.0
         self.invulnerable = 0.0
+        self.mod = InvulnerabilityMod(self.mod_config, self.mod_unlocked)
         self._extend_shaft()
 
     def _extend_shaft(self) -> None:
@@ -92,6 +95,8 @@ class FallScene(Scene):
 
     def handle_input(self, pressed: set[Action], axis: int) -> None:
         self.axis = axis
+        if Action.MOD in pressed and not self.dead:
+            self.invulnerable = max(self.invulnerable, self.mod.activate())
 
     def update(self, dt: float) -> None:
         if self.dead:
@@ -101,6 +106,7 @@ class FallScene(Scene):
             return
         self.time += dt
         self.invulnerable = max(0.0, self.invulnerable - dt)
+        self.mod.update(dt)
         self.body.step(dt, self.axis)
         self.camera.update(dt, self.body.depth)
         self._extend_shaft()
@@ -176,6 +182,7 @@ class FallScene(Scene):
             "slowed": self.body.slow_timer > 0,
             "dead": self.dead,
             "invulnerable": self.invulnerable > 0,
+            "mod": self.mod.snapshot(),
             "lives": max(self.lives, 0),
             "max_lives": self.max_lives,
             "checkpoint": self.checkpoint,

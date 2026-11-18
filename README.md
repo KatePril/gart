@@ -23,7 +23,9 @@ Controls:
 - Strike, target selection: A/left and D/right step the cursor over non-destroyed sectors (wraps around), Space confirms the target.
 - Strike, aiming: Space freezes the horizontal slider, then the vertical slider.
 - Strike report: Space returns to the hub.
+- Journal (briefing, first strike, milestones, final report): Space shows the next entry, then opens the hub.
 - Fall: Esc pauses and resumes; Space while paused leaves to the hub.
+- Fall: E activates the "Непробивність" mod after the 75% milestone (3 s invulnerability, 30 s cooldown).
 - E and Tab are ignored in the hub and strike scenes; Esc is ignored in the strike scene.
 
 ## Tests and lint
@@ -40,7 +42,8 @@ ruff check .
 - `src/fall/` — physics, camera, shaft, obstacles, stars, XP and tiers, lives, launch gates
 - `src/strike/` — tactical map, interception, aiming sliders, strike resolution, sector traits, report lines, strike scene
 - `src/campaign/` — campaign state (`CampaignState`, `to_dict` / `from_dict`), modes, milestones, autosave, hub scene
-- `src/menu/` — main menu scene and its texts
-- `data/` — `physics.json`, `tiers.json`, `obstacles.json`, `gates.json`, `sectors.json`, `sections/`
+- `src/menu/` — main menu scene, pause and their texts
+- `src/narrative/` — operational journal (`journal.json`), journal scene with rewards and final stats
+- `data/` — `physics.json`, `tiers.json`, `obstacles.json`, `gates.json`, `sectors.json`, `journal.json`, `sections/`
 - `static/` — canvas client (rendering and key capture only)
 - `tests/core/`, `tests/fall/`, `tests/strike/`, `tests/campaign/`

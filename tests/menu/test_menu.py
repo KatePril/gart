@@ -141,3 +141,10 @@ def test_session_menu_shares_the_loaded_campaign(config):
     menu = session.scenes.current
     assert menu.state is session.campaign
     assert menu.snapshot()["items"][0]["enabled"] is True
+
+
+def test_loaded_save_moves_the_menu_cursor_to_continue(config):
+    session = GameSession()
+    assert session.advance(1 / 60)["cursor"] == "new"
+    session.handle_message({"type": "load", "state": played(config).to_dict()})
+    assert session.advance(1 / 60)["cursor"] == "continue"

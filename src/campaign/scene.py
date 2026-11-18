@@ -6,6 +6,7 @@ from src.campaign.state import CampaignState
 from src.core.configs import ConfigLoader
 from src.core.input import Action
 from src.core.scenes import Scene, SceneManager
+from src.narrative.journal import load_journal
 from src.strike.config import StrikeConfig
 
 SEED_LIMIT = 2**31
@@ -25,6 +26,15 @@ class HubScene(Scene):
         self.config = StrikeConfig.from_dict(self.configs.load("sectors.json"))
         self.state = state or CampaignState.new(self.config)
         self.rng = rng or random.Random()
+        self.journal = load_journal(self.configs, self.config)
+
+    def on_enter(self, **params: Any) -> None:
+        if self._journal_due():
+            self.manager.switch("journal")
+
+    def _journal_due(self) -> bool:
+        has_scene = self.manager is not None and self.manager.has("journal")
+        return has_scene and bool(self.journal.pending(self.state))
 
     def handle_input(self, pressed: set[Action], axis: int) -> None:
         if self.manager is None:

@@ -4,6 +4,11 @@ const PANEL_X = 12;
 const LINE = 28;
 
 // Debug HUD: the basic block is always on, Tab toggles extended telemetry.
+function modLine(mod) {
+  const state = mod.ready ? 'ready (E)' : `${Math.ceil(mod.cooldown)} s`;
+  return `mod    ${state}`;
+}
+
 export function createHud(ctx) {
   let telemetry = false;
   let fps = 60;
@@ -27,12 +32,14 @@ export function createHud(ctx) {
     },
 
     draw(s) {
-      panel([
+      const basic = [
         `depth  ${s.depth.toFixed(0)} m`,
         `XP     ${Math.floor(s.xp)}`,
         `tier   T${s.tier}`,
         `lives  ${'♥'.repeat(s.lives)}${'·'.repeat(s.max_lives - s.lives)}`,
-      ], PANEL_X + 12);
+      ];
+      if (s.mod.unlocked) basic.push(modLine(s.mod));
+      panel(basic, PANEL_X + 12);
 
       if (!telemetry) return;
       panel([

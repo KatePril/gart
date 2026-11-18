@@ -10,6 +10,7 @@ dependencies = [
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["."]
+markers = ["journal: run with the operational journal enabled"]
 
 [tool.ruff]
 line-length = 100

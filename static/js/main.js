@@ -111,6 +111,20 @@ function drawMenu(s) {
   text(s.hint, WIDTH / 2, HEIGHT - 40, 22, '#4d6480', 'center');
 }
 
+function drawJournalSection(section, y) {
+  text(section.title, 80, y, 24, '#2f9e6f');
+  section.lines.forEach((line, i) => text(line, 80, y + 36 + i * 32, 22, '#9fb3c8'));
+}
+
+function drawJournal(s) {
+  if (!s.entry) return;
+  text(`${s.index} / ${s.count}`, WIDTH - 80, 60, 20, '#4d6480', 'right');
+  text(s.entry.title, 80, 120, 36, '#e8b04a');
+  s.entry.lines.forEach((line, i) => text(line, 80, 190 + i * 36, 24, '#9fb3c8'));
+  if (s.section) drawJournalSection(s.section, 230 + s.entry.lines.length * 36);
+  text(s.hint, 80, HEIGHT - 40, 22, '#4d6480');
+}
+
 function drawHub(s) {
   const c = s.captions;
   const stats = s.campaign.stats;
@@ -278,6 +292,8 @@ function render(now) {
     drawFall(state);
   } else if (state.scene === 'menu') {
     drawMenu(state);
+  } else if (state.scene === 'journal') {
+    drawJournal(state);
   } else if (state.scene === 'hub') {
     drawHub(state);
   } else if (state.scene === 'strike') {
