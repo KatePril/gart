@@ -33,14 +33,21 @@ def test_scene_falls_and_steers():
     assert snap["camera_y"] > 0
 
 
-def test_websocket_menu_to_fall():
+def wait_for_scene(ws, scene):
+    snap = {}
+    for _ in range(30):
+        snap = ws.receive_json()
+        if snap["scene"] == scene:
+            break
+    return snap
+
+
+def test_websocket_menu_to_hub_to_fall():
     client = TestClient(app)
     with client.websocket_connect("/ws") as ws:
         assert ws.receive_json()["scene"] == "menu"
         ws.send_json({"type": "key_down", "code": "Space"})
-        snap = {}
-        for _ in range(30):
-            snap = ws.receive_json()
-            if snap["scene"] == "fall":
-                break
-        assert snap["scene"] == "fall"
+        assert wait_for_scene(ws, "hub")["scene"] == "hub"
+        ws.send_json({"type": "key_up", "code": "Space"})
+        ws.send_json({"type": "key_down", "code": "Space"})
+        assert wait_for_scene(ws, "fall")["scene"] == "fall"

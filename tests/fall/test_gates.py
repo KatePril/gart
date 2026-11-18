@@ -1,14 +1,15 @@
 import pytest
 
+from src.campaign.scene import HubScene
 from src.core.configs import ConfigError, ConfigLoader
 from src.core.input import Action
 from src.core.scenes import SceneManager
-from src.core.stubs import MenuScene, StrikeScene
 from src.fall.gates import Gate, GateConfig, GateTrack
 from src.fall.obstacles import Obstacle, ObstacleConfig, ObstacleField
 from src.fall.run_result import RunResult
 from src.fall.scene import FallScene
 from src.fall.shaft import PlacedSection, Section
+from src.strike.scene import StrikeScene
 
 STEP = 1 / 60
 CONFIG = GateConfig()
@@ -241,13 +242,17 @@ def test_lives_left_reflects_deaths():
     assert manager.snapshot()["run_result"]["lives_left"] == 2
 
 
-def test_strike_stub_returns_to_menu_and_new_fall_starts_clean():
+def test_strike_report_returns_to_hub_and_new_fall_starts_clean():
     manager, fall = make_game()
-    manager.register(MenuScene())
+    manager.register(HubScene())
     into_gate(fall)
     manager.update(STEP)
+    assert manager.current.name == "strike"
+    for expected in ("aim_x", "aim_y", "report"):
+        manager.handle_input({Action.CONFIRM}, 0)
+        assert manager.snapshot()["phase"] == expected
     manager.handle_input({Action.CONFIRM}, 0)
-    assert manager.current.name == "menu"
+    assert manager.current.name == "hub"
     manager.handle_input({Action.CONFIRM}, 0)
     assert manager.current.name == "fall"
     assert fall.body.depth == 0

@@ -1,0 +1,56 @@
+import random
+from typing import Any
+
+from src.campaign import texts
+from src.campaign.state import CampaignState
+from src.core.configs import ConfigLoader
+from src.core.input import Action
+from src.core.scenes import Scene, SceneManager
+from src.strike.config import StrikeConfig
+
+SEED_LIMIT = 2**31
+
+
+class HubScene(Scene):
+    name = "hub"
+
+    def __init__(
+        self,
+        configs: ConfigLoader | None = None,
+        state: CampaignState | None = None,
+        rng: random.Random | None = None,
+    ) -> None:
+        super().__init__()
+        self.configs = configs or ConfigLoader()
+        self.config = StrikeConfig.from_dict(self.configs.load("sectors.json"))
+        self.state = state or CampaignState.new(self.config)
+        self.rng = rng or random.Random()
+
+    def handle_input(self, pressed: set[Action], axis: int) -> None:
+        if Action.CONFIRM not in pressed or self.manager is None:
+            return
+        if self.state.complete:
+            self.manager.switch("menu")
+            return
+        self._launch(self.manager)
+
+    def _launch(self, manager: SceneManager) -> None:
+        self.state.record_launch()
+        manager.switch(
+            "fall",
+            tier_max=self.state.tier_max,
+            max_lives=self.state.max_lives,
+            mod_unlocked=self.state.mod_unlocked,
+            seed=self.rng.randrange(SEED_LIMIT),
+        )
+
+    def snapshot(self) -> dict[str, Any]:
+        complete = self.state.complete
+        return {
+            "campaign": self.state.to_dict(),
+            "complete": complete,
+            "grid": {"cols": self.state.tactical_map.cols, "rows": self.state.tactical_map.rows},
+            "labels": {name: kind.label for name, kind in self.config.types.items()},
+            "captions": dict(texts.HUB_CAPTIONS),
+            "hint": texts.HUB_HINT_COMPLETE if complete else texts.HUB_HINT_LAUNCH,
+        }

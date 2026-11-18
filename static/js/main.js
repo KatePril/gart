@@ -84,6 +84,158 @@ function drawFall(s) {
   }
 }
 
+function drawHub(s) {
+  const c = s.captions;
+  const stats = s.campaign.stats;
+  const shown = (value) => (typeof value === 'number' ? Number(value.toFixed(1)) : value);
+  text(`${c.destruction}: ${shown(s.campaign.destruction)}%`, 24, 40, 28, '#e8b04a');
+
+  const cellW = 140;
+  const cellH = 56;
+  s.campaign.sectors.forEach((sector) => {
+    const cx = 24 + sector.x * cellW;
+    const cy = 80 + sector.y * cellH;
+    const color = sector.destroyed ? '#4d6480' : '#9fb3c8';
+    const mark = sector.destroyed ? 'X' : `${c.hp} ${shown(sector.hp)}`;
+    text(s.labels[sector.type] ?? sector.type, cx, cy, 14, color);
+    text(mark, cx, cy + 20, 14, color);
+  });
+
+  const infoX = 24 + s.grid.cols * cellW + 40;
+  const lines = [
+    `${c.attempts}: ${stats.attempts}`,
+    `${c.strikes}: ${stats.strikes}`,
+    `${c.max_depth}: ${shown(stats.max_depth)}`,
+    `${c.total_stars}: ${stats.total_stars}`,
+    `${c.tier_max}: ${s.campaign.tier_max}`,
+    `${c.max_lives}: ${s.campaign.max_lives}`,
+    `${c.mod_unlocked}: ${s.campaign.mod_unlocked ? '+' : '-'}`,
+  ];
+  lines.forEach((line, i) => text(line, infoX, 100 + i * 32, 20));
+  if (s.complete) text(c.operation_complete, 24, HEIGHT - 80, 28, '#2f9e6f');
+  text(s.hint, 24, HEIGHT - 30, 22);
+}
+
+function sliderBar(p, width = 40) {
+  const at = Math.min(width - 1, Math.floor(p * width));
+  return `[${'-'.repeat(at)}|${'-'.repeat(width - 1 - at)}]`;
+}
+
+function drawReport(report, c, name, shown, x, bottom) {
+  const lineH = 22;
+  const top = 124;
+  const lines = report.hits.map((hit) => {
+    const source = c[`source_${hit.source}`] ?? hit.source;
+    return `${hit.id} ${name(hit.id)}: -${shown(hit.damage)} ${c.hp} ${shown(hit.hp_after)} (${source})`;
+  });
+  const capacity = Math.max(0, Math.floor((bottom - 24 - 12 - top) / lineH));
+  let visible = lines;
+  if (lines.length > capacity) {
+    const hidden = lines.length - (capacity - 1);
+    visible = capacity > 0 ? [...lines.slice(0, capacity - 1), `… +${hidden}`] : [];
+  }
+  ctx.font = '14px monospace';
+  const widest = Math.max(0, ...visible.map((line) => ctx.measureText(line).width));
+  const colX = Math.min(x, WIDTH - 24 - widest);
+  text(`${c.hits}:`, colX, 100, 18, '#e8b04a');
+  visible.forEach((line, i) => text(line, colX, top + i * lineH, 14));
+  const below = top + visible.length * lineH + 12;
+  ctx.font = '14px monospace';
+  let destroyed = `${c.destroyed}: ${report.destroyed.join(', ') || '-'}`;
+  if (ctx.measureText(destroyed).width > WIDTH - 24 - colX) {
+    while (destroyed.length > 0 && ctx.measureText(`${destroyed}…`).width > WIDTH - 24 - colX) {
+      destroyed = destroyed.slice(0, -1);
+    }
+    destroyed = `${destroyed}…`;
+  }
+  text(destroyed, colX, below, 14, '#e0524a');
+  const after = `${shown(report.destruction_before)}% -> ${shown(report.destruction_after)}%`;
+  text(`${c.destruction}: ${after}`, colX, below + 24, 18, '#2f9e6f');
+}
+
+function wrapLine(line, maxWidth) {
+  const rows = [];
+  let current = '';
+  line.split(' ').forEach((word) => {
+    const next = current ? `${current} ${word}` : word;
+    if (current && ctx.measureText(next).width > maxWidth) {
+      rows.push(current);
+      current = word;
+    } else {
+      current = next;
+    }
+  });
+  if (current) rows.push(current);
+  return rows;
+}
+
+function drawReportLines(lines, x, y, limit) {
+  ctx.font = '16px monospace';
+  const maxWidth = WIDTH - x - 24;
+  const all = lines.flatMap((line) => wrapLine(line, maxWidth));
+  const capacity = Math.max(0, Math.floor((limit - y) / 20) + 1);
+  const rows = all.slice(0, capacity);
+  if (all.length > capacity && rows.length > 0) {
+    let last = rows[rows.length - 1];
+    while (last.length > 0 && ctx.measureText(`${last}…`).width > maxWidth) last = last.slice(0, -1);
+    rows[rows.length - 1] = `${last}…`;
+  }
+  rows.forEach((row, i) => text(row, x, y + i * 20, 16));
+}
+
+function drawStrike(s) {
+  const c = s.captions;
+  const shown = (value) => (typeof value === 'number' ? Number(value.toFixed(1)) : value);
+  const byId = Object.fromEntries(s.campaign.sectors.map((sector) => [sector.id, sector]));
+  const name = (id) => (id && byId[id] ? s.labels[byId[id].type] ?? byId[id].type : '-');
+  text(`${c.tier}: ${s.projectile.tier}   ${c.power}: ${shown(s.projectile.power)}`, 24, 40, 28, '#e8b04a');
+  text(
+    `${c.direct_damage}: ${shown(s.projectile.direct_damage)}   ${c.splash_pool}: ${shown(s.projectile.splash_pool)}`,
+    24,
+    66,
+    16,
+    '#e8b04a',
+  );
+
+  const cellW = 140;
+  const cellH = 56;
+  s.campaign.sectors.forEach((sector) => {
+    const cx = 24 + sector.x * cellW;
+    const cy = 90 + sector.y * cellH;
+    const isCursor = sector.id === s.cursor_id;
+    const isTarget = sector.id === s.target_id;
+    const color = sector.destroyed ? '#4d6480' : isCursor ? '#f5e663' : isTarget ? '#e0524a' : '#9fb3c8';
+    const mark = sector.destroyed ? 'X' : `${c.hp} ${shown(sector.hp)}`;
+    const edge = isCursor ? ['>', '<'] : isTarget ? ['[', ']'] : ['', ''];
+    text(`${edge[0]}${s.labels[sector.type] ?? sector.type}${edge[1]}`, cx, cy, 14, color);
+    text(mark, cx, cy + 20, 14, color);
+    if (!sector.destroyed && s.forecast[sector.id] !== undefined) {
+      const percent = Math.round(s.forecast[sector.id] * 100);
+      text(`${c.forecast}: ${percent}%`, cx, cy + 36, 14, color);
+    }
+  });
+
+  const infoY = 90 + s.grid.rows * cellH + 30;
+  if (s.cursor_id) text(`${c.cursor}: ${name(s.cursor_id)}`, 24, infoY, 22);
+  if (s.target_id) text(`${c.target}: ${name(s.target_id)}`, 24, infoY + 32, 22);
+  if (s.phase === 'aim_x' || s.phase === 'aim_y') {
+    text(`${c.slider_x}: ${sliderBar(s.slider.x)}`, 24, infoY + 64, 22);
+    text(`${c.slider_y}: ${sliderBar(s.slider.y)}`, 24, infoY + 96, 22);
+  }
+  if (s.report) {
+    text(`${c.impact}: ${name(s.report.impact_id)}`, 24, infoY + 64, 22, '#e0524a');
+    if (s.report.chance !== null) {
+      const percent = Math.round(s.report.chance * 100);
+      const result = s.report.intercepted ? c.intercepted : c.not_intercepted;
+      text(`${c.intercept_chance}: ${percent}%   ${result}`, 24, infoY + 96, 22, '#e8b04a');
+    }
+    const linesY = infoY + 130;
+    drawReport(s.report, c, name, shown, 24 + s.grid.cols * 140 + 40, linesY - 16 - 4);
+    drawReportLines(s.report.lines, 24, linesY, HEIGHT - 30 - 22 - 4);
+  }
+  text(s.hint, 24, HEIGHT - 30, 22);
+}
+
 function render(now) {
   hud.frame(now);
   ctx.clearRect(0, 0, WIDTH, HEIGHT);
@@ -92,13 +244,10 @@ function render(now) {
   } else if (state.scene === 'menu') {
     text(state.title, WIDTH / 2, HEIGHT / 2 - 20, 64, '#e8b04a', 'center');
     text(state.hint, WIDTH / 2, HEIGHT / 2 + 30, 24, '#9fb3c8', 'center');
+  } else if (state.scene === 'hub') {
+    drawHub(state);
   } else if (state.scene === 'strike') {
-    text('Strike (stub) - RunResult', 24, 40, 28, '#e8b04a');
-    Object.entries(state.run_result).forEach(([key, value], i) => {
-      const shown = typeof value === 'number' ? Number(value.toFixed(1)) : value;
-      text(`${key}: ${shown}`, 24, 90 + i * 32);
-    });
-    text(state.hint, 24, 90 + 8 * 32);
+    drawStrike(state);
   } else {
     text('Connecting...', 24, 40);
   }
