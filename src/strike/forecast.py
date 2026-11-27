@@ -3,8 +3,9 @@ from typing import Any
 
 from src.strike import interception, texts
 from src.strike.config import StrikeConfig, Trait
-from src.strike.flight import Cell
+from src.strike.flight import Cell, launch_point
 from src.strike.map import Sector, TacticalMap
+from src.strike.regions import Point
 
 
 def _percent(value: float) -> str:
@@ -19,6 +20,7 @@ class Forecast:
     lines: tuple[str, ...]
     covering_ids: tuple[str, ...]  # air defense sectors that add to the chance
     path: tuple[Cell, ...] = ()  # cells from the launch point to the target
+    origin: Point | None = None  # where the strike starts, outside the map or in a captured sector
     tip: str | None = None
     tip_id: str | None = None  # sector the tip suggests to destroy first
 
@@ -26,6 +28,7 @@ class Forecast:
         return {
             "chance": self.chance,
             "path": [list(cell) for cell in self.path],
+            "origin": list(self.origin) if self.origin else None,
             "lines": list(self.lines),
             "covering_ids": list(self.covering_ids),
             "tip": self.tip,
@@ -130,11 +133,13 @@ def forecast(
     lines = breakdown(tactical_map, config, target, tier)
     lines.append(texts.FORECAST_TOTAL.format(value=round(chance * 100)))
     tip = support_tip(tactical_map, config, target, tier, chance)
+    path = interception.safest_path(tactical_map, config, target)
     return Forecast(
         chance=chance,
         lines=tuple(lines),
         covering_ids=tuple(s.id for s in covering(tactical_map, config, target)),
-        path=tuple(interception.safest_path(tactical_map, config, target)),
+        path=tuple(path),
+        origin=launch_point(tactical_map, target, path[0]),
         tip=tip[0] if tip else None,
         tip_id=tip[1] if tip else None,
     )

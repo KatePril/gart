@@ -377,6 +377,7 @@ function drawStrike(s) {
     coveringIds: s.explanation?.covering_ids,
     tipId: s.explanation?.tip_id,
     path: s.explanation?.path,
+    origin: s.explanation?.origin,
     aim: elapsed === null ? s.aim : { mark: s.aim.mark },
   }, now);
   if (s.insight && s.explanation) drawTargetPanel(s);

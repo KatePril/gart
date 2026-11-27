@@ -13,7 +13,7 @@ from src.strike import interception, resolution, texts
 from src.strike.aim import Bounds, accuracy, aim_bounds, crater_radius, impact_point, place_mark
 from src.strike.aiming import Slider
 from src.strike.config import MilestoneConfig, StrikeConfig
-from src.strike.flight import edge_point
+from src.strike.flight import launch_point
 from src.strike.forecast import forecast
 from src.strike.insight import insight
 from src.strike.map import Sector
@@ -172,20 +172,13 @@ class StrikeScene(Scene):
         target = tactical_map.sector(self.target_id)
         path = interception.safest_path(tactical_map, self.config, target)
         return {
-            "origin": list(self._launch_point(path[0])),
+            "origin": list(launch_point(tactical_map, target, path[0])),
             "impact": list(self.impact),
             "shooters": [s.id for s in interception.covering(tactical_map, self.config, target)],
             "sectors_before": [
                 {"id": s.id, "hp": s.hp, "destroyed": s.destroyed} for s in tactical_map.sectors
             ],
         }
-
-    def _launch_point(self, cell: tuple[int, int]) -> Point:
-        tactical_map = self.state.tactical_map
-        sector = tactical_map.at(*cell)
-        if sector is not None and sector.destroyed and sector.id != self.target_id:
-            return self._region(sector.id).center  # launched from a captured sector
-        return edge_point(tactical_map, cell)
 
     def _chance_for(self, sector: Sector) -> float:
         return interception.chance(
