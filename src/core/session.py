@@ -8,6 +8,7 @@ from typing import Any
 from src.campaign.save import SaveTracker, restore
 from src.campaign.scene import SEED_LIMIT, HubScene
 from src.campaign.state import CampaignState
+from src.core import i18n
 from src.core.configs import ConfigLoader
 from src.core.input import Action, InputState
 from src.core.loop import PHYSICS_STEP, FixedStepLoop
@@ -104,6 +105,12 @@ class GameSession:
             self.input.press(Action.CONFIRM)
         elif kind == "select":
             self._select(message.get("sector_id"))
+        elif kind == "language":
+            self._set_language(code)
+
+    def _set_language(self, code: Any) -> None:
+        if code in i18n.LANGUAGES:
+            i18n.set_language(code)
 
     def _select(self, sector_id: Any) -> None:
         select = getattr(self.scenes.current, "select", None)
@@ -123,6 +130,8 @@ class GameSession:
         self.loop.advance(delta_time)
         snapshot = self.scenes.snapshot()
         snapshot["pause"] = self.pause.snapshot()
+        snapshot["language"] = i18n.language()
+        snapshot["client_texts"] = dict(i18n.text("client"))
         save = self.saves.changes(self.campaign)
         if save is not None:
             snapshot["save"] = save

@@ -1,9 +1,26 @@
 const SAVE_KEY = 'gart.campaign.v1';
+const LANGUAGE_KEY = 'gart.language';
 
 // Storage can be blocked (private mode, disabled site data), so every access is guarded.
-export function readSave() {
+function read(key) {
   try {
-    const raw = localStorage.getItem(SAVE_KEY);
+    return localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+
+function write(key, value) {
+  try {
+    localStorage.setItem(key, value);
+  } catch {
+    // Saving is best effort: the game keeps running without storage.
+  }
+}
+
+export function readSave() {
+  const raw = read(SAVE_KEY);
+  try {
     return raw ? JSON.parse(raw) : null;
   } catch {
     return null;
@@ -11,9 +28,13 @@ export function readSave() {
 }
 
 export function writeSave(campaign) {
-  try {
-    localStorage.setItem(SAVE_KEY, JSON.stringify(campaign));
-  } catch {
-    // Saving is best effort: the game keeps running without storage.
-  }
+  write(SAVE_KEY, JSON.stringify(campaign));
+}
+
+export function readLanguage() {
+  return read(LANGUAGE_KEY);
+}
+
+export function writeLanguage(code) {
+  write(LANGUAGE_KEY, code);
 }

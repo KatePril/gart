@@ -1,6 +1,7 @@
 from typing import Any
 
 from src.campaign.state import CampaignState
+from src.core import i18n
 from src.core.configs import ConfigLoader
 from src.core.input import Action
 from src.core.scenes import Scene
@@ -8,7 +9,7 @@ from src.menu import texts
 from src.strike.config import StrikeConfig
 
 MAIN_PAGE = "main"
-ITEMS = ("continue", "new", "mode", "controls", "about")
+ITEMS = ("continue", "new", "mode", "language", "controls", "about")
 
 
 class MenuScene(Scene):
@@ -63,6 +64,8 @@ class MenuScene(Scene):
             self._ask_new()
         elif item == "mode":
             self.state.next_mode(self.config)
+        elif item == "language":
+            i18n.next_language()
         else:
             self.page = item
 
@@ -84,6 +87,8 @@ class MenuScene(Scene):
         label = texts.ITEM_LABELS[item]
         if item == "mode":
             return f"{label}: {self.config.modes[self.state.mode].label}"
+        if item == "language":
+            return f"{label}: {texts.LANGUAGE_NAMES[i18n.language()]}"
         return label
 
     def _hint(self) -> str:

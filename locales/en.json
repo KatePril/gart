@@ -37,7 +37,8 @@
       "new": "New operation",
       "mode": "Mode",
       "controls": "Controls",
-      "about": "About"
+      "about": "About",
+      "language": "Language"
     },
     "hint_main": "W/S: choose, Space: confirm",
     "hint_back": "Esc or Space: back",
@@ -67,7 +68,11 @@
       ]
     },
     "pause_title": "Pause",
-    "pause_hint": "Esc: resume, Space: leave to HQ"
+    "pause_hint": "Esc: resume, Space: leave to HQ",
+    "language_names": {
+      "uk": "Українська",
+      "en": "English"
+    }
   },
   "strike": {
     "hint_select": "Click or A/D: choose a target · FIRE or Space: confirm",

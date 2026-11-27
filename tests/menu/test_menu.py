@@ -1,6 +1,7 @@
 import pytest
 
 from src.campaign.state import CampaignState
+from src.core import i18n
 from src.core.configs import ConfigLoader
 from src.core.input import Action
 from src.core.scenes import Scene, SceneManager
@@ -106,6 +107,18 @@ def test_mode_item_cycles_modes(config):
     assert menu.state.mode == "hardcore"
     assert menu.snapshot()["items"][2]["label"] == "Режим: Хардкор"
     assert manager.current.name == "menu"
+
+
+def test_language_item_switches_every_menu_text(config):
+    manager, menu = build(CampaignState.new(config))
+    press(manager, Action.DOWN)
+    press(manager, Action.DOWN)
+    assert menu.snapshot()["items"][3]["label"] == "Мова: Українська"
+    press(manager, Action.CONFIRM)
+    assert i18n.language() == "en"
+    snap = menu.snapshot()
+    assert snap["items"][3]["label"] == "Language: English"
+    assert (snap["title"], snap["items"][2]["label"]) == ("Gart", "Mode: Normal")
 
 
 @pytest.mark.parametrize("page", ["controls", "about"])
