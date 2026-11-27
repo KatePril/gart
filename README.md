@@ -19,7 +19,7 @@ Controls:
 
 - Menu: W/S or up/down arrows choose an item, Space confirms; Esc or Space closes the controls and about pages.
 - Hub: Space launches a fall (or returns to the menu when the campaign is complete), Esc returns to the menu.
-- Fall: A/D or arrows steer, hold Tab for the telemetry panel (XP to next tier, strike power forecast).
+- Fall: A/D or arrows steer, Tab shows or hides the telemetry panel (XP to next tier, strike power forecast).
 - Strike, target selection: click a region on the map (or A/D to step through sectors); the panel shows the strike preview, what destroying the target gives and why the interception chance is what it is; the FIRE button or Space confirms.
 - Strike, aiming: a yellow mark appears inside the target; click or Space freezes the horizontal slider, then the vertical one. Damage is x1.0 on the mark, down to x0.5 one region radius away.
 - Strike replay: the shot flies in an arc from the nearest map edge or captured sector, air defense on the way fires at it; Space or a click skips the replay.
