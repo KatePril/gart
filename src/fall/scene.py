@@ -41,7 +41,7 @@ class FallScene(Scene):
         self.seed: int | None = None
         self.mode = "normal"
         self.last_result: RunResult | None = None
-        # Parameters of the fall phase (stage 3 plugs milestones and hardcore through these).
+        # Fall parameters the campaign sets through on_enter (milestones, hardcore).
         self.tier_max = 2
         self.max_lives = 3
         self.mod_unlocked = False
@@ -195,7 +195,7 @@ class FallScene(Scene):
         self.death_timer = self.physics_config.death_delay
         self.lives -= 1
         if self.lives > 0:
-            self.progress.lose_tier()
+            self.progress.lose_tier(self.checkpoint)
 
     def _after_death(self) -> None:
         if self.lives <= 0:
