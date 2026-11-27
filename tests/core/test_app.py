@@ -14,7 +14,7 @@ def test_health():
 def test_index_served():
     response = client.get("/")
     assert response.status_code == 200
-    assert "Гарт" in response.text
+    assert '<canvas id="game"' in response.text
 
 
 def test_game_files_are_revalidated_on_every_load():

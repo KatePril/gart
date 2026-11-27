@@ -1,7 +1,7 @@
 import { HEIGHT, WIDTH, setupCanvas } from './canvas.js';
 import { createHud } from './hud.js';
 import { setupInput } from './input.js';
-import { readSave, writeSave } from './save.js';
+import { readLanguage, readSave, writeLanguage, writeSave } from './save.js';
 import { drawCarrier } from './art/carrier.js';
 import { BANDS } from './art/palette.js';
 import { MAP_H, MAP_W, drawSectorMap, regionAt, riskColor } from './art/map.js';
@@ -15,23 +15,33 @@ const ctx = setupCanvas(document.getElementById('game'));
 const hud = createHud(ctx);
 const FOCUS_Y = HEIGHT * 0.35; // screen row where the camera focus depth is drawn
 
-const CONNECTING = 'Підключення...'; // shown before the server sends any text
+const CONNECTING = '…'; // shown before the server sends any text, so it needs no language
 
 let state = { scene: null };
 let regions = null; // map region shapes, loaded once
 fetch('/api/regions').then((r) => r.json()).then((data) => { regions = data; });
 const socket = new WebSocket(`ws://${location.host}/ws`);
 socket.addEventListener('open', () => {
+  const language = readLanguage();
+  if (language) socket.send(JSON.stringify({ type: 'language', code: language }));
   socket.send(JSON.stringify({ type: 'load', state: readSave() }));
 });
+
+// The server owns the language; the client keeps the choice and the page title in sync.
+function applyLanguage(s) {
+  if (!s.language || s.language === document.documentElement.lang) return;
+  document.documentElement.lang = s.language;
+  document.title = s.client_texts.title;
+  writeLanguage(s.language);
+}
 socket.addEventListener('message', (e) => {
   const before = state;
   state = JSON.parse(e.data);
   if (state.save) writeSave(state.save);
+  applyLanguage(state);
   snapshotSounds(before, state).forEach(play);
 });
 
-const MUTED_TEXT = 'Звук вимкнено · M'; // shown before any server text is needed
 window.addEventListener('keydown', (e) => {
   unlock();
   if (e.code === 'KeyM' && !e.repeat) toggleMute();
@@ -367,6 +377,7 @@ function drawStrike(s) {
     coveringIds: s.explanation?.covering_ids,
     tipId: s.explanation?.tip_id,
     path: s.explanation?.path,
+    origin: s.explanation?.origin,
     aim: elapsed === null ? s.aim : { mark: s.aim.mark },
   }, now);
   if (s.insight && s.explanation) drawTargetPanel(s);
@@ -493,7 +504,7 @@ function render(now) {
     text(CONNECTING, 24, 40);
   }
   if (state.pause) drawPause(state.pause);
-  if (isMuted()) text(MUTED_TEXT, WIDTH - 16, HEIGHT - 12, 14, '#4d6480', 'right');
+  if (isMuted() && state.client_texts) text(state.client_texts.muted, WIDTH - 16, HEIGHT - 12, 14, '#4d6480', 'right');
   requestAnimationFrame(render);
 }
 

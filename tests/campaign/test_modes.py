@@ -26,8 +26,8 @@ def state(config) -> CampaignState:
 
 def test_shipped_modes(config):
     assert config.modes == {
-        "normal": ModeConfig(label="Звичайний", xp_multiplier=1.0),
-        "hardcore": ModeConfig(label="Хардкор", xp_multiplier=1.5, fixed_lives=1),
+        "normal": ModeConfig(label_key="modes.normal", xp_multiplier=1.0),
+        "hardcore": ModeConfig(label_key="modes.hardcore", xp_multiplier=1.5, fixed_lives=1),
     }
 
 

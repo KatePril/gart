@@ -5,7 +5,7 @@ const PANEL_W = 360;
 const LINE = 28;
 const TELEMETRY_X = WIDTH - PANEL_W + 4; // right of the shaft, clear of the play area
 
-// Fall HUD: the basic block is always on, extended telemetry shows while Tab is held.
+// Fall HUD: the basic block is always on, Tab toggles the extended telemetry.
 function modLine(s, c) {
   const state = s.mod.ready ? c.mod_ready : `${Math.ceil(s.mod.cooldown)} ${c.seconds}`;
   return `${c.mod}: ${state}`;
@@ -48,13 +48,7 @@ export function createHud(ctx) {
   let last = performance.now();
 
   window.addEventListener('keydown', (e) => {
-    if (e.code === 'Tab') telemetry = true;
-  });
-  window.addEventListener('keyup', (e) => {
-    if (e.code === 'Tab') telemetry = false;
-  });
-  window.addEventListener('blur', () => {
-    telemetry = false;
+    if (e.code === 'Tab' && !e.repeat) telemetry = !telemetry;
   });
 
   function panel(lines, x) {

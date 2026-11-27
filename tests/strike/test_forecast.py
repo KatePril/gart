@@ -6,6 +6,7 @@ from src.strike import interception, texts
 from src.strike.config import StrikeConfig
 from src.strike.forecast import breakdown, covering, forecast
 from src.strike.map import TacticalMap
+from src.strike.regions import regions_for
 from tests.strike.test_scene import RUN_RESULT, build
 
 
@@ -108,3 +109,21 @@ def test_report_phase_has_no_explanation():
 
 def _all_ids():
     return [s.id for s in build()[1].state.tactical_map.sectors]
+
+
+def outside_map(tactical_map: TacticalMap, point) -> bool:
+    x, y = point
+    return not (0 <= x <= tactical_map.cols and 0 <= y <= tactical_map.rows)
+
+
+def test_launch_point_is_beyond_the_map_edge_when_nothing_is_destroyed(tactical_map, config):
+    for target in tactical_map.sectors:
+        origin = forecast(tactical_map, config, target, tier=0).origin
+        assert outside_map(tactical_map, origin)
+
+
+def test_launch_point_is_a_captured_sector_center_when_closer(tactical_map, config):
+    destroy(tactical_map, "x2y1")
+    target = tactical_map.sector("x2y2")
+    result = forecast(tactical_map, config, target, tier=0)
+    assert result.to_dict()["origin"] == list(regions_for(tactical_map)["x2y1"].center)

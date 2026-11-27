@@ -166,9 +166,10 @@ function coverRing(ctx, [cx, cy]) {
   ctx.stroke();
 }
 
-// Flight path from the launch point to the target, through region centers.
-function flightPath(ctx, centers, path, now) {
-  const points = path.map(([x, y]) => centers[`x${x}y${y}`]).filter(Boolean);
+// Flight path from the launch point (beyond the edge or in a captured sector) to the target.
+function flightPath(ctx, centers, path, origin, now) {
+  const cells = path.map(([x, y]) => centers[`x${x}y${y}`]).filter(Boolean);
+  const points = origin ? [origin, ...cells] : cells;
   if (!points.length) return;
   ctx.save();
   ctx.strokeStyle = PALETTE.accent;
@@ -269,7 +270,7 @@ function craters(ctx, project, list, scaleX, scaleY) {
   }
 }
 
-// view: {sectors, labels, forecast?, cursorId?, targetId?, slider?, coveringIds?, tipId?, path?,
+// view: {sectors, labels, forecast?, cursorId?, targetId?, slider?, coveringIds?, tipId?, path?, origin?,
 //        aim?, craters?, overlay?(project, centers)}
 export function drawSectorMap(ctx, x0, y0, geometry, view, now = 0) {
   if (!geometry) return;
@@ -290,7 +291,7 @@ export function drawSectorMap(ctx, x0, y0, geometry, view, now = 0) {
   if (view.tipId) outline(ctx, shapes[view.tipId], PALETTE.okLight, 3, [8, 6], now);
   if (view.targetId) outline(ctx, shapes[view.targetId], PALETTE.danger, 4);
   if (view.cursorId) outline(ctx, shapes[view.cursorId], PALETTE.star, 4);
-  if (view.path?.length) flightPath(ctx, centers, view.path, now);
+  if (view.path?.length) flightPath(ctx, centers, view.path, view.origin && project(view.origin), now);
   if (view.slider?.active) crosshair(ctx, project, view.slider);
   if (view.aim) aimMarks(ctx, project, view.aim, now);
   view.overlay?.(project, centers);

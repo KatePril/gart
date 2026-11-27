@@ -37,9 +37,15 @@ def teleport(scene, depth):
     scene.invulnerable = 0.0
 
 
-def wait_for_respawn(scene):
+def wait_for_death_delay(scene):
     for _ in range(int(scene.physics_config.death_delay / STEP) + 2):
         scene.update(STEP)
+
+
+def wait_for_respawn(scene):
+    """Waits out the death delay and presses Space to keep falling."""
+    wait_for_death_delay(scene)
+    scene.handle_input({Action.CONFIRM}, 0)
 
 
 # --- lives ---
@@ -75,16 +81,52 @@ def test_respawn_waits_for_death_delay():
     assert not scene.dead
 
 
+def test_respawn_waits_for_space():
+    scene = new_scene()
+    kill(scene)
+    wait_for_death_delay(scene)
+    depth = scene.body.depth
+    assert scene.snapshot()["awaiting_resume"]
+    for _ in range(30):
+        scene.update(STEP)
+    assert scene.body.depth == depth
+    scene.handle_input({Action.CONFIRM}, 0)
+    scene.update(STEP)
+    assert scene.body.depth > depth and not scene.snapshot()["awaiting_resume"]
+
+
+def test_run_restart_waits_for_space():
+    scene = new_scene(max_lives=1)
+    kill(scene)
+    wait_for_death_delay(scene)
+    assert scene.lives == 1 and scene.awaiting_resume
+
+
+def test_mod_is_ignored_while_waiting_for_space():
+    scene = new_scene(mod_unlocked=True)
+    kill(scene)
+    wait_for_death_delay(scene)
+    scene.invulnerable = 0.0
+    scene.handle_input({Action.MOD}, 0)
+    assert scene.invulnerable == 0.0
+
+
 # --- tier loss ---
 
 
-def test_death_drops_one_tier_and_resets_xp_to_lower_threshold():
+def load_progress(tier_max=4):
+    from src.core.configs import ConfigLoader
+    from src.fall.progress import ProgressConfig
+
+    config = ProgressConfig.from_dict(ConfigLoader().load("tiers.json"))
+    return RunProgress(config, tier_max)
+
+
+def test_death_before_a_checkpoint_keeps_no_xp():
     scene = new_scene()
-    scene.progress.xp = 350  # T2
-    assert scene.progress.tier == 2
+    scene.progress.xp = 350  # T2, all of it from stars
     kill(scene)
-    assert scene.progress.tier == 1
-    assert scene.progress.xp == 100
+    assert (scene.progress.tier, scene.progress.xp) == (0, 0)
 
 
 def test_death_from_t1_goes_to_t0():
@@ -92,33 +134,43 @@ def test_death_from_t1_goes_to_t0():
     scene.progress.xp = 150
     kill(scene)
     assert scene.progress.tier == 0
-    assert scene.progress.xp == 0
 
 
 def test_death_at_t0_stays_t0():
     scene = new_scene()
     scene.progress.xp = 40
     kill(scene)
-    assert scene.progress.tier == 0
-    assert scene.progress.xp == 0
+    assert (scene.progress.tier, scene.progress.xp) == (0, 0)
 
 
-def test_capped_tier_loses_one_tier_not_to_cap():
-    scene = new_scene(tier_max=2)
-    scene.progress.xp = 2000  # far above T2 but capped at T2
-    kill(scene)
-    assert scene.progress.tier == 1
-    assert scene.progress.xp == 100
+def test_star_xp_is_lost_and_depth_xp_of_the_checkpoint_kept():
+    progress = load_progress()
+    progress.update_depth(500)  # 50 depth XP
+    progress.add_stars(20)  # +200 star XP, T1
+    progress.lose_tier(checkpoint=300)
+    assert (progress.tier, progress.xp) == (0, 30)
 
 
-def test_lose_tier_unit(config=None):
-    from src.core.configs import ConfigLoader
-    from src.fall.progress import ProgressConfig
-
-    progress = RunProgress(ProgressConfig.from_dict(ConfigLoader().load("tiers.json")), 4)
-    progress.xp = 800  # T3
-    progress.lose_tier()
+def test_depth_xp_is_capped_one_tier_lower():
+    progress = load_progress()
+    progress.update_depth(8000)  # 800 depth XP, T3
+    progress.lose_tier(checkpoint=8000)
     assert (progress.tier, progress.xp) == (2, 300)
+
+
+def test_capped_tier_loses_one_tier_from_the_cap():
+    progress = load_progress(tier_max=2)
+    progress.update_depth(20000)  # far above T2 but capped at T2
+    progress.lose_tier(checkpoint=20000)
+    assert (progress.tier, progress.xp) == (1, 100)
+
+
+def test_depth_xp_is_earned_again_below_the_checkpoint():
+    progress = load_progress()
+    progress.update_depth(500)
+    progress.lose_tier(checkpoint=300)
+    progress.update_depth(500)
+    assert progress.xp == 50
 
 
 # --- checkpoints ---

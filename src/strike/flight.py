@@ -1,4 +1,5 @@
 from src.strike.map import Sector, TacticalMap
+from src.strike.regions import Point, regions_for
 
 Cell = tuple[int, int]
 
@@ -68,6 +69,14 @@ def edge_point(tactical_map: TacticalMap, cell: Cell) -> tuple[float, float]:
     if x == 0:
         return (-OUTSIDE, y + 0.5)
     return (tactical_map.cols + OUTSIDE, y + 0.5)
+
+
+def launch_point(tactical_map: TacticalMap, target: Sector, cell: Cell) -> Point:
+    """Where a strike from `cell` starts: a captured sector's center or beyond the map edge."""
+    sector = tactical_map.at(*cell)
+    if sector is not None and sector.destroyed and sector is not target:
+        return regions_for(tactical_map)[sector.id].center
+    return edge_point(tactical_map, cell)
 
 
 def distance_to_path(sector: Sector, path: list[Cell]) -> int:

@@ -7,8 +7,8 @@
     { "at": 100 }
   ],
   "modes": {
-    "normal": { "label": "Звичайний", "xp_multiplier": 1.0 },
-    "hardcore": { "label": "Хардкор", "xp_multiplier": 1.5, "fixed_lives": 1 }
+    "normal": { "label": "modes.normal", "xp_multiplier": 1.0 },
+    "hardcore": { "label": "modes.hardcore", "xp_multiplier": 1.5, "fixed_lives": 1 }
   },
   "grid": { "cols": 6, "rows": 5 },
   "damage": { "damage_per_power": 1.0, "splash_ratio": 0.5 },
@@ -24,11 +24,11 @@
   },
   "aiming": { "window_cells": 2.0, "sweep_time": 1.2 },
   "types": {
-    "air_defense":    { "label": "ППО",       "hp": 330,  "armor": 0.0,  "interception_bonus": 0.0, "trait": "air_cover" },
-    "fuel_depot":     { "label": "Склад ПММ", "hp": 225,  "armor": 0.0,  "interception_bonus": 0.0, "trait": "explosion", "explosion_damage": 600 },
-    "generator":      { "label": "Генератор", "hp": 450, "armor": 0.0,  "interception_bonus": 0.0, "trait": "power_supply" },
-    "bunker":         { "label": "Бункер",    "hp": 900, "armor": 0.75, "interception_bonus": 0.0, "trait": "none" },
-    "command_center": { "label": "КЦ",        "hp": 2250, "armor": 0.0,  "interception_bonus": 0.10, "trait": "command" }
+    "air_defense":    { "label": "sector_types.air_defense",      "hp": 330,  "armor": 0.0,  "interception_bonus": 0.0, "trait": "air_cover" },
+    "fuel_depot":     { "label": "sector_types.fuel_depot",       "hp": 225,  "armor": 0.0,  "interception_bonus": 0.0, "trait": "explosion", "explosion_damage": 600 },
+    "generator":      { "label": "sector_types.generator",        "hp": 450, "armor": 0.0,  "interception_bonus": 0.0, "trait": "power_supply" },
+    "bunker":         { "label": "sector_types.bunker",           "hp": 900, "armor": 0.75, "interception_bonus": 0.0, "trait": "none" },
+    "command_center": { "label": "sector_types.command_center",   "hp": 2250, "armor": 0.0,  "interception_bonus": 0.10, "trait": "command" }
   },
   "layout": [
     ["bunker",      "air_defense", "command_center", "air_defense", "fuel_depot", "bunker"],
