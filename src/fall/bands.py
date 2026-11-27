@@ -3,14 +3,19 @@ from dataclasses import dataclass
 from typing import Any
 
 from src.core.configs import ConfigError
+from src.core.i18n import text
 
 _FILE = "bands.json"
 
 
 @dataclass(frozen=True)
 class Band:
-    name: str
+    name_key: str  # translation key of the band name
     from_depth: float
+
+    @property
+    def name(self) -> str:
+        return text(self.name_key)
 
 
 class DepthBands:

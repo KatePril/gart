@@ -1,0 +1,268 @@
+{
+  "fall": {
+    "msg_respawn": "Carrier destroyed — back to the checkpoint",
+    "msg_run_over": "Last life lost — the run starts over",
+    "gate_title": "Launch gate",
+    "gate_power": "Strike power: {power:.0f} (tier T{tier})",
+    "gate_hint": "Space: launch the strike · Esc: keep falling",
+    "hud_captions": {
+      "depth": "Depth",
+      "xp": "XP",
+      "tier": "Tier",
+      "lives": "Lives",
+      "mod": "Mod",
+      "mod_ready": "ready (E)",
+      "next_tier": "Next tier",
+      "tier_cap": "max",
+      "power": "Strike forecast",
+      "speed": "Speed",
+      "stars": "Stars",
+      "checkpoint": "Checkpoint",
+      "slowed": "Slowed",
+      "invulnerable": "Invulnerable",
+      "fps": "FPS",
+      "yes": "yes",
+      "no": "no",
+      "meters": "m",
+      "speed_unit": "m/s",
+      "seconds": "s",
+      "gate": "LAUNCH",
+      "band": "Level"
+    }
+  },
+  "menu": {
+    "title": "Gart",
+    "item_labels": {
+      "continue": "Continue operation",
+      "new": "New operation",
+      "mode": "Mode",
+      "controls": "Controls",
+      "about": "About"
+    },
+    "hint_main": "W/S: choose, Space: confirm",
+    "hint_back": "Esc or Space: back",
+    "hint_confirm_new": "Space: yes, Esc: no",
+    "page_lines": {
+      "controls": [
+        "A / ←  — thrust left",
+        "D / →  — thrust right",
+        "W / S  — choose in menus",
+        "Esc  — pause",
+        "E  — \"Impenetrable\" mod (after 75%)",
+        "Tab  — telemetry",
+        "Space  — confirm, stop the sight",
+        "M  — sound on / off"
+      ],
+      "about": [
+        "Gart is a two-phase arcade browser game.",
+        "Fall down the shaft, evolve the projectile and strike the enemy facility.",
+        "",
+        "Kateryna Prylutska, IM-31 — core development, testing",
+        "Andrii Ivanchyshyn, IM-31 — core development, testing",
+        "Dmytro Halai, IM-31 — game design, interface"
+      ],
+      "confirm_new": [
+        "Start a new operation?",
+        "Current progress will be lost."
+      ]
+    },
+    "pause_title": "Pause",
+    "pause_hint": "Esc: resume, Space: leave to HQ"
+  },
+  "strike": {
+    "hint_select": "Click or A/D: choose a target · FIRE or Space: confirm",
+    "hint_aim_x": "Hit the yellow mark · Click or Space: stop the horizontal sight",
+    "hint_aim_y": "Click or Space: stop the vertical sight",
+    "hint_report": "Space: back to HQ",
+    "hints": {
+      "select": "Click or A/D: choose a target · FIRE or Space: confirm",
+      "aim_x": "Hit the yellow mark · Click or Space: stop the horizontal sight",
+      "aim_y": "Click or Space: stop the vertical sight",
+      "report": "Space: back to HQ"
+    },
+    "strike_captions": {
+      "tier": "Projectile tier",
+      "power": "Power",
+      "cursor": "Cursor",
+      "target": "Target",
+      "slider_x": "Sight X",
+      "slider_y": "Sight Y",
+      "impact": "Impact",
+      "hp": "HP",
+      "forecast": "Interc.",
+      "intercept_chance": "Interception chance",
+      "intercepted": "Projectile shot down by air defense",
+      "not_intercepted": "Projectile broke through to the target",
+      "direct_damage": "Direct hit",
+      "splash_pool": "Shrapnel",
+      "hits": "Hits",
+      "destroyed": "Destroyed",
+      "destruction": "Destruction",
+      "source_direct": "direct",
+      "source_splash": "shrapnel",
+      "source_explosion": "explosion",
+      "explain_title": "Why this interception chance",
+      "insight_strike": "If the projectile gets through",
+      "insight_destroy": "What destroying the target gives",
+      "fire": "FIRE",
+      "accuracy": "Accuracy",
+      "skip": "Space or click: skip"
+    },
+    "report_target": "Target: {target}",
+    "report_impact": "Impact: {impact}",
+    "report_intercepted": "Projectile shot down by air defense (interception chance {chance}%)",
+    "report_not_intercepted": "Projectile broke through to the target (interception chance {chance}%)",
+    "report_damage": "Damage dealt: {damage}",
+    "report_impact_wasted": "Hit an already destroyed sector: no direct damage",
+    "report_no_destroyed": "No sectors destroyed",
+    "report_destroyed": "Destroyed: {sector}. {effect}",
+    "report_destruction": "Destruction: {before}% -> {after}%",
+    "report_no_targets": "All sectors are already destroyed, no strike was made",
+    "forecast_legend": [
+      "% on a sector — chance that air defense shoots the projectile down",
+      "Generators power air defense: unpowered air defense is half as strong",
+      "Line — projectile path from the nearest point; blue marks — air defense firing at it",
+      "Dashed outline — what to destroy first"
+    ],
+    "forecast_base": "Base: +{value}",
+    "forecast_near": "Air defense near the target: {count} → +{value}",
+    "forecast_path": "Air defense on the path: {count} → +{value}",
+    "forecast_unpowered": "of them unpowered: {count} (half as strong)",
+    "forecast_no_air_defense": "No air defense on the path or near the target",
+    "forecast_target_bonus": "Target protection: +{value}",
+    "forecast_tier": "Projectile tier T{tier}: −{value}",
+    "forecast_total": "Total: {value}% (from 0 to 80%)",
+    "forecast_command_lost": "Command center destroyed — air defense is down",
+    "forecast_support_tip": "Destroy the highlighted sector ({label}) first — the chance drops to {chance}%",
+    "trait_effects": {
+      "explosion": "The explosion dealt {damage} damage to neighboring sectors",
+      "power_lost": "Power lost, unpowered air defense: {unpowered}",
+      "air_cover_lost": "Air defense cover lost",
+      "command_lost": "Command lost",
+      "destroyed": "No further effects"
+    },
+    "insight_hp": "HP: {hp} / {max_hp}",
+    "insight_armor": "Armor: {armor}% (absorbs shrapnel and explosions)",
+    "insight_damage": "Damage to the target: {damage}",
+    "insight_kills": "The target will be destroyed",
+    "insight_survives": "The target holds: {hp} HP left",
+    "insight_chain": "Also destroyed: {names}",
+    "insight_gain": "Destruction: +{gain}%",
+    "insight_effects": {
+      "air_cover": "Air defense cover gone: interception chance drops for {count} sectors",
+      "power_supply": "Cuts power to air defense: {count} (half as strong)",
+      "explosion": "Depot explosion: {damage} damage to neighboring sectors",
+      "command": "Air defense stops working across the whole map",
+      "none": "No special effects"
+    }
+  },
+  "campaign": {
+    "hub_hint_launch": "Space: start the fall, Esc: menu",
+    "hub_hint_complete": "Space or Esc: back to the menu",
+    "operation_complete": "Operation complete: all sectors destroyed",
+    "hub_captions": {
+      "destruction": "Destroyed",
+      "attempts": "Attempts",
+      "strikes": "Strikes",
+      "max_depth": "Max depth",
+      "total_stars": "Stars",
+      "tier_max": "Max tier",
+      "max_lives": "Lives",
+      "mod_unlocked": "Mod unlocked",
+      "mode": "Mode",
+      "hp": "HP",
+      "operation_complete": "Operation complete: all sectors destroyed"
+    }
+  },
+  "narrative": {
+    "hint_next": "Space: next",
+    "hint_done": "Space: to HQ",
+    "rewards_title": "Reward",
+    "reward_tier": "Max projectile tier: +{count}",
+    "reward_lives": "Lives per run: +{count}",
+    "reward_mod": "\"Impenetrable\" mod unlocked (E key)",
+    "stats_title": "Operation statistics",
+    "stat_attempts": "Attempts: {value}",
+    "stat_strikes": "Strikes: {value}",
+    "stat_max_depth": "Max depth: {value:.0f} m",
+    "stat_stars": "Stars collected: {value}"
+  },
+  "journal": {
+    "briefing": {
+      "title": "Report No. 1 · Briefing",
+      "lines": [
+        "Target: the fortified military-industrial facility \"Losiia\".",
+        "Contents: air defense nodes, fuel depots, generators, bunkers, a command center.",
+        "Air defense covers neighboring sectors, generators power air defense.",
+        "The command center has the densest cover.",
+        "The carrier gains power in the shaft: the deeper the fall, the stronger the strike.",
+        "Order: bring the facility's destruction to 100%."
+      ]
+    },
+    "first_strike": {
+      "title": "Report No. 2 · First strike",
+      "lines": [
+        "The first strike on the facility has been delivered.",
+        "Damage data has been plotted on the tactical map.",
+        "Destroyed sectors are not rebuilt. Continue the operation."
+      ]
+    },
+    "milestone_25": {
+      "title": "Report No. 3 · 25% destruction",
+      "lines": [
+        "Strike effectiveness confirmed.",
+        "Carrier upgrade authorized."
+      ]
+    },
+    "milestone_50": {
+      "title": "Report No. 4 · 50% destruction",
+      "lines": [
+        "The facility is on high alert.",
+        "Expect stronger resistance."
+      ]
+    },
+    "milestone_75": {
+      "title": "Report No. 5 · 75% destruction",
+      "lines": [
+        "The command center remains the priority target.",
+        "The carrier received a protective module."
+      ]
+    },
+    "final": {
+      "title": "Report No. 6 · Final report",
+      "lines": [
+        "The \"Losiia\" facility is completely destroyed.",
+        "Operation complete."
+      ]
+    }
+  },
+  "tiers": {
+    "bullet": "Bullet",
+    "blank": "Slug",
+    "guided_shell": "Guided shell",
+    "kamikaze_drone": "Kamikaze drone",
+    "missile": "Missile"
+  },
+  "bands": {
+    "shaft": "Barrel",
+    "rebar": "Rebar",
+    "machine_level": "Machine level",
+    "defense_level": "Defense level",
+    "core": "Core"
+  },
+  "sector_types": {
+    "air_defense": "AD",
+    "fuel_depot": "Fuel depot",
+    "generator": "Generator",
+    "bunker": "Bunker",
+    "command_center": "CC"
+  },
+  "modes": {
+    "normal": "Normal",
+    "hardcore": "Hardcore"
+  },
+  "client": {
+    "title": "Gart",
+    "muted": "Sound off · M"
+  }
+}

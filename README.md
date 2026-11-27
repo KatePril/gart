@@ -55,6 +55,7 @@ Simulates whole campaigns with the real strike code and prints how many strikes 
 - `src/campaign/` — campaign state (`CampaignState`, `to_dict` / `from_dict`), modes, milestones, autosave, hub scene
 - `src/menu/` — main menu scene, pause and their texts
 - `src/narrative/` — operational journal (`journal.json`), journal scene with rewards and final stats
+- `locales/` — `uk.json`, `en.json`: every player-facing text (python-i18n, `src/core/i18n.py`); `data/` files hold only translation keys
 - `data/` — `physics.json`, `tiers.json`, `obstacles.json`, `gates.json`, `sectors.json`, `journal.json`, `sections/`
 - `tools/` — `balance.py` campaign simulator
 - `static/` — canvas client (rendering and key capture only)

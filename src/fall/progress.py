@@ -3,13 +3,18 @@ from dataclasses import dataclass
 from typing import Any
 
 from src.core.configs import ConfigError
+from src.core.i18n import text
 
 
 @dataclass(frozen=True)
 class TierConfig:
     threshold: float
     coef: float
-    name: str = ""
+    name_key: str = ""  # translation key of the tier name
+
+    @property
+    def name(self) -> str:
+        return text(self.name_key) if self.name_key else ""
 
 
 @dataclass(frozen=True)

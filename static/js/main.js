@@ -15,7 +15,7 @@ const ctx = setupCanvas(document.getElementById('game'));
 const hud = createHud(ctx);
 const FOCUS_Y = HEIGHT * 0.35; // screen row where the camera focus depth is drawn
 
-const CONNECTING = 'Підключення...'; // shown before the server sends any text
+const CONNECTING = '…'; // shown before the server sends any text, so it needs no language
 
 let state = { scene: null };
 let regions = null; // map region shapes, loaded once

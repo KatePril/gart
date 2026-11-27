@@ -3,6 +3,7 @@ from typing import Any
 
 from src.campaign.state import CampaignState
 from src.core.configs import ConfigError, ConfigLoader
+from src.core.i18n import text
 from src.strike.config import MilestoneConfig, StrikeConfig
 
 _FILE = "journal.json"
@@ -14,8 +15,17 @@ FINAL = "final"
 @dataclass(frozen=True)
 class JournalEntry:
     id: str
-    title: str
-    lines: tuple[str, ...]
+    title_key: str  # translation keys of the entry title and its list of lines
+    lines_key: str
+
+    @property
+    def title(self) -> str:
+        return text(self.title_key)
+
+    @property
+    def lines(self) -> tuple[str, ...]:
+        lines = text(self.lines_key)
+        return lines if isinstance(lines, tuple) else (lines,)
 
 
 def milestone_entry_id(milestone: MilestoneConfig) -> str:
@@ -32,9 +42,9 @@ def _parse_entry(entry_id: str, block: Any) -> JournalEntry:
     title, lines = block.get("title"), block.get("lines")
     if not isinstance(title, str):
         raise _fail(f"{entry_id}.title", "must be a string")
-    if not isinstance(lines, list) or not all(isinstance(line, str) for line in lines):
-        raise _fail(f"{entry_id}.lines", "must be a list of strings")
-    return JournalEntry(entry_id, title, tuple(lines))
+    if not isinstance(lines, str):
+        raise _fail(f"{entry_id}.lines", "must be a string")
+    return JournalEntry(entry_id, title, lines)
 
 
 class Journal:

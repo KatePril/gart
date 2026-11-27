@@ -3,6 +3,7 @@ from enum import StrEnum
 from typing import Any
 
 from src.core.configs import ConfigError
+from src.core.i18n import text
 
 COMMAND_TYPE = "command_center"
 _FILE = "sectors.json"
@@ -20,12 +21,16 @@ class Trait(StrEnum):
 
 @dataclass(frozen=True)
 class SectorTypeConfig:
-    label: str
+    label_key: str  # translation key of the sector name
     hp: float
     armor: float
     interception_bonus: float
     trait: Trait
     explosion_damage: float = 0.0
+
+    @property
+    def label(self) -> str:
+        return text(self.label_key)
 
 
 @dataclass(frozen=True)
@@ -45,12 +50,16 @@ class MilestoneConfig:
 
 @dataclass(frozen=True)
 class ModeConfig:
-    label: str
+    label_key: str  # translation key of the mode name
     xp_multiplier: float = 1.0
     fixed_lives: int | None = None  # replaces the campaign lives, milestone bonuses included
 
+    @property
+    def label(self) -> str:
+        return text(self.label_key)
 
-DEFAULT_MODES = {DEFAULT_MODE: ModeConfig(label=DEFAULT_MODE)}
+
+DEFAULT_MODES = {DEFAULT_MODE: ModeConfig(label_key=f"modes.{DEFAULT_MODE}")}
 
 
 @dataclass(frozen=True)
@@ -233,7 +242,7 @@ def _parse_mode(name: str, block: Any) -> ModeConfig:
         if fixed_lives < 1:
             raise _fail(f"{path}.fixed_lives", "must be at least 1")
     return ModeConfig(
-        label=_label(block, path),
+        label_key=_label(block, path),
         xp_multiplier=_positive(block, "xp_multiplier", path),
         fixed_lives=fixed_lives,
     )
@@ -311,7 +320,7 @@ def _parse_type(name: str, block: Any) -> SectorTypeConfig:
     if trait is Trait.EXPLOSION:
         explosion_damage = _non_negative(block, "explosion_damage", path)
     return SectorTypeConfig(
-        label=label,
+        label_key=label,
         hp=_positive(block, "hp", path),
         armor=_fraction(block, "armor", path),
         interception_bonus=_non_negative(block, "interception_bonus", path),
