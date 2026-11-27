@@ -2,6 +2,7 @@
   "fall": {
     "msg_respawn": "Carrier destroyed — back to the checkpoint",
     "msg_run_over": "Last life lost — the run starts over",
+    "msg_resume": "Space — keep falling",
     "gate_title": "Launch gate",
     "gate_power": "Strike power: {power:.0f} (tier T{tier})",
     "gate_hint": "Space: launch the strike · Esc: keep falling",

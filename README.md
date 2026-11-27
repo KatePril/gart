@@ -25,6 +25,7 @@ Controls:
 - Strike replay: the shot flies in an arc from the nearest map edge or captured sector, air defense on the way fires at it; Space or a click skips the replay.
 - Strike report: Space or a click returns to the hub.
 - Journal (briefing, first strike, milestones, final report): Space shows the next entry, then opens the hub.
+- Fall: after a death the carrier waits at the checkpoint (or the start) until Space is pressed.
 - Fall: Esc pauses and resumes; Space while paused leaves to the hub.
 - Fall: E activates the "Непробивність" mod after the 75% milestone (3 s invulnerability, 30 s cooldown).
 - E and Tab are ignored in the hub and strike scenes; Esc is ignored in the strike scene.

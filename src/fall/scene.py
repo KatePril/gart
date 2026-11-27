@@ -67,6 +67,7 @@ class FallScene(Scene):
         self.time = 0.0
         self.dead = False
         self.death_timer = 0.0
+        self.awaiting_resume = False  # frozen after a death until Space
         self.invulnerable = 0.0
         self.slow_net: Obstacle | None = None  # the net the carrier tore through
         self.gate_prompt: Gate | None = None  # gate entered, waiting for the player's choice
@@ -108,11 +109,14 @@ class FallScene(Scene):
         if self.gate_prompt is not None:
             self._answer_gate(pressed)
             return
+        if self.awaiting_resume:
+            self.awaiting_resume = Action.CONFIRM not in pressed
+            return
         if Action.MOD in pressed and not self.dead:
             self.invulnerable = max(self.invulnerable, self.mod.activate())
 
     def update(self, dt: float) -> None:
-        if self.gate_prompt is not None:
+        if self.gate_prompt is not None or self.awaiting_resume:
             return  # the fall is frozen while the player decides
         if self.dead:
             self.death_timer -= dt
@@ -200,8 +204,9 @@ class FallScene(Scene):
     def _after_death(self) -> None:
         if self.lives <= 0:
             self._reset()  # last life lost: the whole run starts over
-            return
-        self._respawn()
+        else:
+            self._respawn()
+        self.awaiting_resume = True
 
     def _respawn(self) -> None:
         self.body = FallBody(self.physics_config, depth=self.checkpoint)
@@ -211,6 +216,8 @@ class FallScene(Scene):
         self._extend_shaft()
 
     def _message(self) -> str | None:
+        if self.awaiting_resume:
+            return texts.MSG_RESUME
         if not self.dead:
             return None
         return texts.MSG_RUN_OVER if self.lives <= 0 else texts.MSG_RESPAWN
@@ -233,6 +240,7 @@ class FallScene(Scene):
             "max_lives": self.max_lives,
             "checkpoint": self.checkpoint,
             "run_over": self.dead and self.lives <= 0,
+            "awaiting_resume": self.awaiting_resume,
             "message": self._message(),
             "gate_prompt": self._gate_snapshot(),
             "slow_net": self._slow_net_snapshot(),

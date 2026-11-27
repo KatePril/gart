@@ -37,9 +37,15 @@ def teleport(scene, depth):
     scene.invulnerable = 0.0
 
 
-def wait_for_respawn(scene):
+def wait_for_death_delay(scene):
     for _ in range(int(scene.physics_config.death_delay / STEP) + 2):
         scene.update(STEP)
+
+
+def wait_for_respawn(scene):
+    """Waits out the death delay and presses Space to keep falling."""
+    wait_for_death_delay(scene)
+    scene.handle_input({Action.CONFIRM}, 0)
 
 
 # --- lives ---
@@ -73,6 +79,36 @@ def test_respawn_waits_for_death_delay():
     assert scene.dead
     wait_for_respawn(scene)
     assert not scene.dead
+
+
+def test_respawn_waits_for_space():
+    scene = new_scene()
+    kill(scene)
+    wait_for_death_delay(scene)
+    depth = scene.body.depth
+    assert scene.snapshot()["awaiting_resume"]
+    for _ in range(30):
+        scene.update(STEP)
+    assert scene.body.depth == depth
+    scene.handle_input({Action.CONFIRM}, 0)
+    scene.update(STEP)
+    assert scene.body.depth > depth and not scene.snapshot()["awaiting_resume"]
+
+
+def test_run_restart_waits_for_space():
+    scene = new_scene(max_lives=1)
+    kill(scene)
+    wait_for_death_delay(scene)
+    assert scene.lives == 1 and scene.awaiting_resume
+
+
+def test_mod_is_ignored_while_waiting_for_space():
+    scene = new_scene(mod_unlocked=True)
+    kill(scene)
+    wait_for_death_delay(scene)
+    scene.invulnerable = 0.0
+    scene.handle_input({Action.MOD}, 0)
+    assert scene.invulnerable == 0.0
 
 
 # --- tier loss ---
