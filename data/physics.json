@@ -1,14 +1,17 @@
 {
-  "base_speed": 8.0,
-  "sqrt_coef": 1.4,
+  "base_speed": 4.0,
+  "sqrt_coef": 0.6,
   "shaft_width": 24.0,
   "lateral_accel": 110.0,
   "lateral_max_speed": 22.0,
   "lateral_drag": 6.0,
   "start_x": 0.0,
-  "checkpoint_interval": 1000.0,
   "respawn_invulnerability": 1.0,
   "death_delay": 0.8,
+  "mod": {
+    "duration": 3.0,
+    "cooldown": 30.0
+  },
   "camera": {
     "pixels_per_meter": 22.0,
     "smoothing": 6.0,

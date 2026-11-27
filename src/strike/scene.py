@@ -1,5 +1,6 @@
 import math
 import random
+from dataclasses import asdict, replace
 from enum import StrEnum
 from typing import Any
 
@@ -9,9 +10,14 @@ from src.core.input import Action
 from src.core.scenes import Scene
 from src.fall.run_result import RunResult
 from src.strike import interception, resolution, texts
-from src.strike.aiming import Slider, aim_window, impact_cell
-from src.strike.config import StrikeConfig
+from src.strike.aim import Bounds, accuracy, aim_bounds, crater_radius, impact_point, place_mark
+from src.strike.aiming import Slider
+from src.strike.config import MilestoneConfig, StrikeConfig
+from src.strike.flight import launch_point
+from src.strike.forecast import forecast
+from src.strike.insight import insight
 from src.strike.map import Sector
+from src.strike.regions import Point, Region, region_at, regions_for
 from src.strike.report import report_lines
 from src.strike.resolution import StrikeReport
 
@@ -63,9 +69,11 @@ class StrikeScene(Scene):
         configs: ConfigLoader | None = None,
         state: CampaignState | None = None,
         rng: random.Random | None = None,
+        mark_rng: random.Random | None = None,
     ) -> None:
         super().__init__()
-        self.rng = rng or random.Random()
+        self.rng = rng or random.Random()  # interception rolls
+        self.mark_rng = mark_rng or random.Random()  # where the aim mark appears
         self.configs = configs or ConfigLoader()
         self.config = StrikeConfig.from_dict(self.configs.load("sectors.json"))
         self.state = state or CampaignState.new(self.config)
@@ -77,8 +85,21 @@ class StrikeScene(Scene):
         self.cursor_id: str | None = None
         self.target_id: str | None = None
         self.report: StrikeReport | None = None
+        self.new_milestones: list[MilestoneConfig] = []
         self.slider_x = Slider()
         self.slider_y = Slider()
+        self.mark: Point | None = None
+        self.accuracy: float | None = None
+        self.impact: Point | None = None
+        self.flight: dict[str, Any] = {}
+
+    def _region(self, sector_id: str) -> Region:
+        return regions_for(self.state.tactical_map)[sector_id]
+
+    def _bounds(self) -> Bounds:
+        cols, rows = self.state.tactical_map.cols, self.state.tactical_map.rows
+        window = self.config.aiming.window_cells
+        return aim_bounds(self._region(self.target_id), window, cols, rows)
 
     def _selectable(self) -> list[Sector]:
         return [sector for sector in self.state.tactical_map.sectors if not sector.destroyed]
@@ -117,6 +138,7 @@ class StrikeScene(Scene):
     def _confirm(self) -> None:
         if self.phase is Phase.SELECT:
             self.target_id = self.cursor_id
+            self.mark = place_mark(self._region(self.target_id), self.mark_rng)
             self.phase = Phase.AIM_X
         elif self.phase is Phase.AIM_X:
             self.slider_x.stop()
@@ -128,26 +150,65 @@ class StrikeScene(Scene):
             self.manager.switch("hub")
 
     def _resolve(self) -> None:
-        target = self.state.tactical_map.sector(self.target_id)
-        cx, cy = impact_cell(
-            target, self.slider_x.p, self.slider_y.p, self.config.grid, self.config.aiming
-        )
+        regions = regions_for(self.state.tactical_map)
+        self.impact = impact_point(self._bounds(), self.slider_x.p, self.slider_y.p)
+        impact_id = region_at(regions, self.impact) or self.target_id
+        self.accuracy = accuracy(regions[self.target_id], self.mark, self.impact)
+        aimed = replace(self.run_result, power=self.run_result.power * self.accuracy)
+        self.flight = self._flight_before_strike()
         self.report = resolution.resolve_strike(
-            self.state.tactical_map,
-            self.target_id,
-            self.state.tactical_map.at(cx, cy).id,
-            self.run_result,
-            self.config,
-            self.rng,
+            self.state.tactical_map, self.target_id, impact_id, aimed, self.config, self.rng
         )
+        if not self.report.intercepted:
+            self.state.add_crater(*self.impact, crater_radius(self.report.direct_damage))
         self.state.update_destruction(self.report.destruction_after)
+        self.new_milestones = self.state.apply_milestones(self.config.milestones)
         self.state.record_strike(self.run_result.depth, self.run_result.stars)
         self.phase = Phase.REPORT
+
+    def _flight_before_strike(self) -> dict[str, Any]:
+        """Everything the client needs to replay the strike, taken before the map changes."""
+        tactical_map = self.state.tactical_map
+        target = tactical_map.sector(self.target_id)
+        path = interception.safest_path(tactical_map, self.config, target)
+        return {
+            "origin": list(launch_point(tactical_map, target, path[0])),
+            "impact": list(self.impact),
+            "shooters": [s.id for s in interception.covering(tactical_map, self.config, target)],
+            "sectors_before": [
+                {"id": s.id, "hp": s.hp, "destroyed": s.destroyed} for s in tactical_map.sectors
+            ],
+        }
 
     def _chance_for(self, sector: Sector) -> float:
         return interception.chance(
             self.state.tactical_map, self.config, sector, self.run_result.tier
         )
+
+    def _explained_id(self) -> str | None:
+        return self.cursor_id if self.phase is Phase.SELECT else self.target_id
+
+    def _explanation(self) -> dict[str, Any] | None:
+        sector_id = self._explained_id()
+        if self.run_result is None or sector_id is None or self.phase is Phase.REPORT:
+            return None
+        target = self.state.tactical_map.sector(sector_id)
+        tier = self.run_result.tier
+        return forecast(self.state.tactical_map, self.config, target, tier).to_dict()
+
+    def _insight(self) -> dict[str, Any] | None:
+        sector_id = self._explained_id()
+        if self.run_result is None or sector_id is None or self.phase is Phase.REPORT:
+            return None
+        target = self.state.tactical_map.sector(sector_id)
+        return insight(self.state.tactical_map, self.config, target, self.run_result).to_dict()
+
+    def select(self, sector_id: str) -> None:
+        """Moves the cursor to a sector picked on the map (by mouse)."""
+        if self.phase is not Phase.SELECT:
+            return
+        if sector_id in {sector.id for sector in self._selectable()}:
+            self.cursor_id = sector_id
 
     def _forecast(self) -> dict[str, float]:
         if self.run_result is None:
@@ -174,11 +235,15 @@ class StrikeScene(Scene):
     def _windows(self) -> tuple[list[float] | None, list[float] | None]:
         if self.target_id is None:
             return None, None
-        target = self.state.tactical_map.sector(self.target_id)
-        window = self.config.aiming.window_cells
-        x_window = aim_window(target.x, self.config.grid.cols, window)
-        y_window = aim_window(target.y, self.config.grid.rows, window)
+        x_window, y_window = self._bounds()
         return list(x_window), list(y_window)
+
+    def _aim_snapshot(self) -> dict[str, Any]:
+        return {
+            "mark": list(self.mark) if self.mark else None,
+            "impact": list(self.impact) if self.impact else None,
+            "accuracy": self.accuracy,
+        }
 
     def _active_axis(self) -> str | None:
         if self.phase is Phase.AIM_X:
@@ -192,6 +257,7 @@ class StrikeScene(Scene):
             return None
         data = self.report.to_dict()
         data["lines"] = report_lines(data, self.state.tactical_map, labels)
+        data["flight"] = dict(self.flight, intercepted=self.report.intercepted)
         return data
 
     def snapshot(self) -> dict[str, Any]:
@@ -214,7 +280,12 @@ class StrikeScene(Scene):
                 "active": self._active_axis(),
             },
             "forecast": self._forecast(),
+            "aim": self._aim_snapshot(),
+            "explanation": self._explanation(),
+            "insight": self._insight(),
+            "legend": list(texts.FORECAST_LEGEND),
             "report": self._report_snapshot(labels),
+            "milestones": [asdict(milestone) for milestone in self.new_milestones],
             "captions": dict(texts.STRIKE_CAPTIONS),
             "hint": texts.HINTS[self.phase.value],
         }

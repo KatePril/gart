@@ -56,6 +56,13 @@ class GateTrack:
         self._depths: list[float] = []
         self._rng = random.Random(seed)
 
+    def passed(self, depth: float) -> Gate | None:
+        """The deepest gate the body has fully flown past at `depth`."""
+        index = bisect_right(self._depths, depth) - 1
+        while index >= 0 and self.gates[index].depth + self.gates[index].height > depth:
+            index -= 1
+        return self.gates[index] if index >= 0 else None
+
     def ensure(self, depth: float) -> None:
         while not self.gates or self.gates[-1].depth < depth:
             self._append()

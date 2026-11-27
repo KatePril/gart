@@ -98,7 +98,7 @@ def test_last_sector_destroyed_blocks_launch():
 
 
 @pytest.mark.parametrize(
-    "actions", [{Action.LEFT}, {Action.RIGHT}, {Action.PAUSE}, {Action.MOD}, {Action.TELEMETRY}]
+    "actions", [{Action.LEFT}, {Action.RIGHT}, {Action.MOD}, {Action.TELEMETRY}]
 )
 def test_other_actions_are_ignored(actions):
     manager, hub = build()
@@ -135,7 +135,17 @@ def test_snapshot_contents():
     manager, _ = build()
     snap = manager.snapshot()
     assert snap["scene"] == "hub"
-    assert set(snap) == {"scene", "campaign", "complete", "grid", "labels", "captions", "hint"}
+    assert set(snap) == {
+        "scene",
+        "campaign",
+        "complete",
+        "grid",
+        "labels",
+        "mode_label",
+        "lives",
+        "captions",
+        "hint",
+    }
     json.dumps(snap)
     assert snap["grid"] == {"cols": 6, "rows": 5}
     assert snap["complete"] is False
@@ -161,3 +171,20 @@ def test_snapshot_does_not_leak_caption_mutation():
     manager, hub = build()
     manager.snapshot()["captions"]["destruction"] = "x"
     assert hub.snapshot()["captions"]["destruction"] != "x"
+
+
+@pytest.mark.parametrize("complete", [False, True])
+def test_escape_returns_to_menu_without_attempt(complete):
+    manager, hub = build()
+    for sector in hub.state.tactical_map.sectors:
+        sector.destroyed = complete
+    press(manager, Action.PAUSE)
+    assert manager.current.name == "menu"
+    assert hub.state.stats.attempts == 0
+
+
+def test_escape_wins_over_confirm_in_the_same_tick():
+    manager, hub = build()
+    press(manager, Action.PAUSE, Action.CONFIRM)
+    assert manager.current.name == "menu"
+    assert hub.state.stats.attempts == 0

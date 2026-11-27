@@ -1,0 +1,26 @@
+{
+  "briefing": {
+    "title": "journal.briefing.title",
+    "lines": "journal.briefing.lines"
+  },
+  "first_strike": {
+    "title": "journal.first_strike.title",
+    "lines": "journal.first_strike.lines"
+  },
+  "milestone_25": {
+    "title": "journal.milestone_25.title",
+    "lines": "journal.milestone_25.lines"
+  },
+  "milestone_50": {
+    "title": "journal.milestone_50.title",
+    "lines": "journal.milestone_50.lines"
+  },
+  "milestone_75": {
+    "title": "journal.milestone_75.title",
+    "lines": "journal.milestone_75.lines"
+  },
+  "final": {
+    "title": "journal.final.title",
+    "lines": "journal.final.lines"
+  }
+}

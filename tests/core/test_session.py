@@ -140,3 +140,21 @@ def test_shortcut_missing_key_fails_at_strike_intake(monkeypatch):
     session.handle_message({"type": "key_down", "code": "Space"})
     with pytest.raises(ValueError, match="power"):
         session.advance(STEP)
+
+
+def test_client_language_message_switches_the_language():
+    from src.core import i18n
+
+    session = GameSession(seed=1)
+    session.handle_message({"type": "language", "code": "en"})
+    snapshot = session.advance(0.0)
+    assert (i18n.language(), snapshot["language"]) == ("en", "en")
+    assert snapshot["client_texts"]["muted"] == "Sound off · M"
+
+
+def test_unknown_language_message_is_ignored():
+    from src.core import i18n
+
+    session = GameSession(seed=1)
+    session.handle_message({"type": "language", "code": "xx"})
+    assert i18n.language() == i18n.DEFAULT_LANGUAGE

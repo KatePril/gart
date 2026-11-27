@@ -3,12 +3,18 @@ from dataclasses import dataclass
 from typing import Any
 
 from src.core.configs import ConfigError
+from src.core.i18n import text
 
 
 @dataclass(frozen=True)
 class TierConfig:
     threshold: float
     coef: float
+    name_key: str = ""  # translation key of the tier name
+
+    @property
+    def name(self) -> str:
+        return text(self.name_key) if self.name_key else ""
 
 
 @dataclass(frozen=True)
@@ -21,7 +27,9 @@ class ProgressConfig:
 
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> "ProgressConfig":
-        tiers = tuple(TierConfig(t["threshold"], t["coef"]) for t in data["tiers"])
+        tiers = tuple(
+            TierConfig(t["threshold"], t["coef"], t.get("name", "")) for t in data["tiers"]
+        )
         if not tiers or tiers[0].threshold != 0:
             raise ConfigError("tiers.json: the first tier must start at XP 0")
         thresholds = [tier.threshold for tier in tiers]
@@ -79,17 +87,38 @@ class RunProgress:
     def power(self) -> float:
         return self.config.power(self.xp, self.tier)
 
+    @property
+    def tier_name(self) -> str:
+        return self.config.tiers[self.tier].name
+
+    @property
+    def next_tier_xp(self) -> float | None:
+        """XP threshold of the next tier this run can reach, None at the cap."""
+        if self.tier >= self.tier_max:
+            return None
+        return self.config.tiers[self.tier + 1].threshold
+
     def add_stars(self, count: int) -> None:
         self.stars += count
         self.xp += count * self.config.star_xp * self.xp_multiplier
 
-    def update_depth(self, depth: float) -> None:
-        units = math.floor(max(depth, 0.0) / self.config.passive_meters)
-        if units > self._passive_units:
-            gained = units - self._passive_units
-            self._passive_units = units
-            self.xp += gained * self.config.passive_xp * self.xp_multiplier
+    def _units_at(self, depth: float) -> int:
+        return math.floor(max(depth, 0.0) / self.config.passive_meters)
 
-    def lose_tier(self) -> None:
+    def _units_xp(self, units: int) -> float:
+        return units * self.config.passive_xp * self.xp_multiplier
+
+    def update_depth(self, depth: float) -> None:
+        units = self._units_at(depth)
+        if units > self._passive_units:
+            self.xp += self._units_xp(units - self._passive_units)
+            self._passive_units = units
+
+    def lose_tier(self, checkpoint: float = 0.0) -> None:
+        """Back to the checkpoint: only its depth XP is kept, one tier lower at most."""
         lower = max(self.tier - 1, 0)
-        self.xp = self.config.tiers[lower].threshold
+        self._passive_units = self._units_at(checkpoint)
+        depth_xp = self._units_xp(self._passive_units)
+        if self.config.tier_for_xp(depth_xp, self.tier_max) > lower:
+            depth_xp = self.config.tiers[lower].threshold
+        self.xp = depth_xp

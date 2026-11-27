@@ -1,0 +1,9 @@
+{
+  "bands": [
+    { "name": "bands.shaft", "from_depth": 0 },
+    { "name": "bands.rebar", "from_depth": 500 },
+    { "name": "bands.machine_level", "from_depth": 1200 },
+    { "name": "bands.defense_level", "from_depth": 2000 },
+    { "name": "bands.core", "from_depth": 3000 }
+  ]
+}

@@ -1,5 +1,15 @@
 {
   "campaign": { "tier_max": 2, "max_lives": 3, "mod_unlocked": false },
+  "milestones": [
+    { "at": 25, "tier_max": 1 },
+    { "at": 50, "tier_max": 1, "max_lives": 1 },
+    { "at": 75, "unlock_mod": true },
+    { "at": 100 }
+  ],
+  "modes": {
+    "normal": { "label": "modes.normal", "xp_multiplier": 1.0 },
+    "hardcore": { "label": "modes.hardcore", "xp_multiplier": 1.5, "fixed_lives": 1 }
+  },
   "grid": { "cols": 6, "rows": 5 },
   "damage": { "damage_per_power": 1.0, "splash_ratio": 0.5 },
   "interception": {
@@ -14,17 +24,17 @@
   },
   "aiming": { "window_cells": 2.0, "sweep_time": 1.2 },
   "types": {
-    "air_defense":    { "label": "ППО",       "hp": 900,  "weight": 3,  "armor": 0.0,  "interception_bonus": 0.0, "trait": "air_cover" },
-    "fuel_depot":     { "label": "Склад ПММ", "hp": 600,  "weight": 2,  "armor": 0.0,  "interception_bonus": 0.0, "trait": "explosion", "explosion_damage": 600 },
-    "generator":      { "label": "Генератор", "hp": 1200, "weight": 3,  "armor": 0.0,  "interception_bonus": 0.0, "trait": "power_supply" },
-    "bunker":         { "label": "Бункер",    "hp": 2500, "weight": 4,  "armor": 0.75, "interception_bonus": 0.0, "trait": "none" },
-    "command_center": { "label": "КЦ",        "hp": 6000, "weight": 10, "armor": 0.0,  "interception_bonus": 0.10, "trait": "command" }
+    "air_defense":    { "label": "sector_types.air_defense",      "hp": 330,  "armor": 0.0,  "interception_bonus": 0.0, "trait": "air_cover" },
+    "fuel_depot":     { "label": "sector_types.fuel_depot",       "hp": 225,  "armor": 0.0,  "interception_bonus": 0.0, "trait": "explosion", "explosion_damage": 600 },
+    "generator":      { "label": "sector_types.generator",        "hp": 450, "armor": 0.0,  "interception_bonus": 0.0, "trait": "power_supply" },
+    "bunker":         { "label": "sector_types.bunker",           "hp": 900, "armor": 0.75, "interception_bonus": 0.0, "trait": "none" },
+    "command_center": { "label": "sector_types.command_center",   "hp": 2250, "armor": 0.0,  "interception_bonus": 0.10, "trait": "command" }
   },
   "layout": [
-    ["bunker",     "air_defense", "command_center", "air_defense", "bunker",     "fuel_depot"],
-    ["generator",  "air_defense", "air_defense",    "air_defense", "generator",  "bunker"],
-    ["fuel_depot", "bunker",      "fuel_depot",     "generator",   "fuel_depot", "air_defense"],
-    ["air_defense","fuel_depot",  "generator",      "fuel_depot",  "bunker",     "fuel_depot"],
-    ["fuel_depot", "generator",   "fuel_depot",     "air_defense", "fuel_depot", "generator"]
+    ["bunker",      "air_defense", "command_center", "air_defense", "fuel_depot", "bunker"],
+    ["fuel_depot",  "air_defense", "generator",      "air_defense", "bunker",     "fuel_depot"],
+    ["bunker",      "fuel_depot",  "fuel_depot",     "fuel_depot",  "fuel_depot", "air_defense"],
+    ["fuel_depot",  "bunker",      "fuel_depot",     "bunker",      "fuel_depot", "air_defense"],
+    ["air_defense", "generator",   "air_defense",    "fuel_depot",  "fuel_depot", "generator"]
   ]
 }

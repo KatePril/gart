@@ -4,10 +4,10 @@
   "passive_xp": 1,
   "passive_meters": 10,
   "tiers": [
-    { "threshold": 0, "coef": 1.0 },
-    { "threshold": 100, "coef": 1.5 },
-    { "threshold": 300, "coef": 2.0 },
-    { "threshold": 700, "coef": 3.0 },
-    { "threshold": 1500, "coef": 4.0 }
+    { "threshold": 0, "coef": 1.0, "name": "tiers.bullet" },
+    { "threshold": 100, "coef": 1.5, "name": "tiers.blank" },
+    { "threshold": 300, "coef": 2.0, "name": "tiers.guided_shell" },
+    { "threshold": 700, "coef": 3.0, "name": "tiers.kamikaze_drone" },
+    { "threshold": 1500, "coef": 4.0, "name": "tiers.missile" }
   ]
 }

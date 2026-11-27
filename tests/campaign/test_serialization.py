@@ -40,6 +40,7 @@ def played(config) -> CampaignState:
             rng,
         )
         state.update_destruction(report.destruction_after)
+        state.apply_milestones(config.milestones)
         state.record_strike(900.0, 3)
     return state
 
@@ -117,7 +118,16 @@ def raises_naming(payload: dict, key: str) -> None:
 
 
 @pytest.mark.parametrize(
-    "key", ["destruction", "sectors", "tier_max", "max_lives", "mod_unlocked", "stats"]
+    "key",
+    [
+        "destruction",
+        "sectors",
+        "tier_max",
+        "max_lives",
+        "mod_unlocked",
+        "stats",
+        "milestones_reached",
+    ],
 )
 def test_missing_top_level_key(payload, key):
     del payload[key]
@@ -214,6 +224,7 @@ def test_destruction_out_of_range(payload, value):
 @pytest.mark.parametrize("value", [0, 100, 100.0, 42.5])
 def test_destruction_bounds_accepted(payload, value):
     payload["destruction"] = value
+    payload["milestones_reached"] = []  # only the destruction bounds are under test
     assert CampaignState.from_dict(payload).destruction == value
 
 

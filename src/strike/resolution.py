@@ -50,7 +50,7 @@ def splash_pool(run_result: RunResult, config: StrikeConfig) -> float:
 
 
 def no_strike_report(tactical_map: TacticalMap, config: StrikeConfig) -> StrikeReport:
-    percent = destruction_percent(tactical_map, config.types)
+    percent = destruction_percent(tactical_map)
     return StrikeReport(None, None, None, None, 0.0, percent, percent)
 
 
@@ -110,7 +110,7 @@ def resolve_strike(
 ) -> StrikeReport:
     target = tactical_map.sector(target_id)
     impact = tactical_map.sector(impact_id)
-    before = destruction_percent(tactical_map, config.types)
+    before = destruction_percent(tactical_map)
     chance = interception.chance(tactical_map, config, target, run_result.tier)
     intercepted = interception.roll(rng, chance)
     report = StrikeReport(target_id, impact_id, chance, intercepted, 0.0, before, before)
@@ -124,5 +124,5 @@ def resolve_strike(
     )
     resolution.splash(impact, splash_pool(run_result, config))
     resolution.drain()
-    report.destruction_after = destruction_percent(tactical_map, config.types)
+    report.destruction_after = destruction_percent(tactical_map)
     return report

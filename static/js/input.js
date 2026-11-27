@@ -1,5 +1,6 @@
 const KEYS = new Set([
-  'KeyA', 'ArrowLeft', 'KeyD', 'ArrowRight', 'Escape', 'KeyE', 'Tab', 'Space',
+  'KeyA', 'ArrowLeft', 'KeyD', 'ArrowRight', 'KeyW', 'ArrowUp', 'KeyS', 'ArrowDown',
+  'Escape', 'KeyE', 'Tab', 'Space',
 ]);
 
 // Forwards bound keys to `send` as {type, code}; the server owns the input state.

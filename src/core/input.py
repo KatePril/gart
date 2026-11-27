@@ -4,6 +4,8 @@ from enum import StrEnum
 class Action(StrEnum):
     LEFT = "left"
     RIGHT = "right"
+    UP = "up"
+    DOWN = "down"
     PAUSE = "pause"
     MOD = "mod"
     TELEMETRY = "telemetry"
@@ -15,6 +17,10 @@ KEY_BINDINGS: dict[str, Action] = {
     "ArrowLeft": Action.LEFT,
     "KeyD": Action.RIGHT,
     "ArrowRight": Action.RIGHT,
+    "KeyW": Action.UP,
+    "ArrowUp": Action.UP,
+    "KeyS": Action.DOWN,
+    "ArrowDown": Action.DOWN,
     "Escape": Action.PAUSE,
     "KeyE": Action.MOD,
     "Tab": Action.TELEMETRY,
@@ -32,6 +38,10 @@ class InputState:
         if action is None or code in self._held_keys:
             return  # unknown key or key auto-repeat
         self._held_keys.add(code)
+        self._pressed.add(action)
+
+    def press(self, action: Action) -> None:
+        """A one-off action that comes from the mouse rather than from a key."""
         self._pressed.add(action)
 
     def key_up(self, code: str) -> None:

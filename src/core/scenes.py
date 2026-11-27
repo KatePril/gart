@@ -34,6 +34,9 @@ class SceneManager:
         scene.manager = self
         self._scenes[scene.name] = scene
 
+    def has(self, name: str) -> bool:
+        return name in self._scenes
+
     def switch(self, name: str, **params: Any) -> Scene:
         if name not in self._scenes:
             raise KeyError(f"Unknown scene: {name}")

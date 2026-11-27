@@ -24,7 +24,7 @@ def track(seed=1):
 
 def test_shipped_config():
     config = GateConfig.from_dict(ConfigLoader().load("gates.json"))
-    assert (config.min_gap, config.max_gap) == (800, 1500)
+    assert (config.min_gap, config.max_gap) == (250, 400)
 
 
 def test_gap_between_gates_is_800_to_1500():
@@ -181,12 +181,18 @@ def into_gate(fall, offset=1.0, dx=0.0):
     return gate
 
 
+def enter_gate(manager):
+    """Flies into the gate and confirms the launch prompt."""
+    manager.update(STEP)
+    manager.handle_input({Action.CONFIRM}, 0)
+
+
 def test_entering_gate_switches_to_strike_with_run_result():
     manager, fall = make_game()
     fall.progress.xp = 150
     fall.progress.stars = 4
     gate = into_gate(fall)
-    manager.update(STEP)
+    enter_gate(manager)
     assert manager.current.name == "strike"
     result = manager.snapshot()["run_result"]
     assert set(result) == {"tier", "xp", "stars", "depth", "power", "lives_left", "mode"}
@@ -228,7 +234,7 @@ def test_dead_player_cannot_launch():
 def test_mode_is_passed_into_result():
     manager, fall = make_game(mode="hardcore", max_lives=1, xp_multiplier=1.5)
     into_gate(fall)
-    manager.update(STEP)
+    enter_gate(manager)
     result = manager.snapshot()["run_result"]
     assert result["mode"] == "hardcore"
     assert result["lives_left"] == 1
@@ -238,7 +244,7 @@ def test_lives_left_reflects_deaths():
     manager, fall = make_game()
     fall.lives = 2
     into_gate(fall)
-    manager.update(STEP)
+    enter_gate(manager)
     assert manager.snapshot()["run_result"]["lives_left"] == 2
 
 
@@ -246,7 +252,7 @@ def test_strike_report_returns_to_hub_and_new_fall_starts_clean():
     manager, fall = make_game()
     manager.register(HubScene())
     into_gate(fall)
-    manager.update(STEP)
+    enter_gate(manager)
     assert manager.current.name == "strike"
     for expected in ("aim_x", "aim_y", "report"):
         manager.handle_input({Action.CONFIRM}, 0)
@@ -272,3 +278,14 @@ def test_snapshot_lists_visible_gates():
     scene.camera.y = gate.depth
     snap = scene.snapshot()
     assert snap["gates"] == [gate.to_dict()]
+
+
+def test_passed_returns_the_deepest_gate_flown_past():
+    gates = track()
+    gates.ensure(3000)
+    first, second = gates.gates[0], gates.gates[1]
+    assert gates.passed(0) is None
+    assert gates.passed(first.depth + first.height / 2) is None  # still inside the gate
+    assert gates.passed(first.depth + first.height) is first
+    assert gates.passed(second.depth - 1) is first
+    assert gates.passed(second.depth + second.height + 1) is second

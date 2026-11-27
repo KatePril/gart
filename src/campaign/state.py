@@ -1,10 +1,11 @@
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, fields
 from typing import Any
 
-from src.strike.config import StrikeConfig
+from src.strike.config import DEFAULT_MODE, MilestoneConfig, StrikeConfig
 from src.strike.map import Sector, TacticalMap, destruction_percent
 
 MAX_DESTRUCTION = 100.0
+MAX_CRATERS = 80
 
 
 class CampaignStateError(ValueError):
@@ -93,6 +94,46 @@ def _sector_from_dict(data: Any, index: int) -> Sector:
     return Sector(sector_id, sector_type, hp, max_hp, destroyed, x, y)
 
 
+def _milestones_from_dict(items: list[Any]) -> list[float]:
+    for index, value in enumerate(items):
+        if isinstance(value, bool) or not isinstance(value, int | float):
+            raise CampaignStateError(f"milestones_reached[{index}]: expected a number")
+    if items != sorted(set(items)):
+        raise CampaignStateError("milestones_reached: must be strictly increasing")
+    return [float(value) for value in items]
+
+
+def _mode_from_dict(data: Any, config: StrikeConfig | None) -> str:
+    if "mode" not in data:
+        return DEFAULT_MODE  # saves made before modes existed
+    mode = _typed(data, "mode", "", str)
+    if config is not None and mode not in config.modes:
+        raise CampaignStateError("mode: unknown mode")
+    return mode
+
+
+def _journal_from_dict(data: Any) -> list[str]:
+    if "journal_seen" not in data:
+        return []  # saves made before the journal existed
+    items = _typed(data, "journal_seen", "", list)
+    for index, value in enumerate(items):
+        if not isinstance(value, str):
+            raise CampaignStateError(f"journal_seen[{index}]: expected a string")
+    return list(items)
+
+
+def _craters_from_dict(data: Any) -> list[dict[str, float]]:
+    if "craters" not in data:
+        return []  # saves made before craters existed
+    craters = []
+    for index, item in enumerate(_typed(data, "craters", "", list)):
+        path = f"craters[{index}]"
+        crater = {key: float(_number(item, key, path)) for key in ("x", "y", "r")}
+        _non_negative(crater["r"], "r", path)
+        craters.append(crater)
+    return craters
+
+
 def _check_unique(sectors: list[Sector]) -> None:
     ids: set[str] = set()
     positions: set[tuple[int, int]] = set()
@@ -124,6 +165,10 @@ class CampaignState:
     max_lives: int
     mod_unlocked: bool
     stats: CampaignStats = field(default_factory=CampaignStats)
+    milestones_reached: list[float] = field(default_factory=list)
+    mode: str = DEFAULT_MODE
+    journal_seen: list[str] = field(default_factory=list)
+    craters: list[dict[str, float]] = field(default_factory=list)  # x, y, r in cell units
 
     @classmethod
     def new(cls, config: StrikeConfig) -> "CampaignState":
@@ -143,12 +188,18 @@ class CampaignState:
         max_lives = _typed(data, "max_lives", "", int)
         mod_unlocked = _typed(data, "mod_unlocked", "", bool)
         stats = CampaignStats.from_dict(_field(data, "stats", ""))
+        reached = _milestones_from_dict(_typed(data, "milestones_reached", "", list))
+        mode = _mode_from_dict(data, config)
+        journal_seen = _journal_from_dict(data)
+        craters = _craters_from_dict(data)
         if max_lives < 1:
             raise CampaignStateError("max_lives: must be at least 1")
         if tier_max < 0:
             raise CampaignStateError("tier_max: must not be negative")
         if not 0 <= destruction <= MAX_DESTRUCTION:
             raise CampaignStateError("destruction: must be within 0..100")
+        if reached and reached[-1] > destruction:
+            raise CampaignStateError("milestones_reached: must not exceed destruction")
         sectors = [_sector_from_dict(item, index) for index, item in enumerate(raw_sectors)]
         _check_unique(sectors)
         tactical_map = _map_from_sectors(sectors)
@@ -156,8 +207,11 @@ class CampaignState:
             for index, sector in enumerate(sectors):
                 if sector.type not in config.types:
                     raise CampaignStateError(f"sectors[{index}].type: unknown type")
-            if abs(destruction - destruction_percent(tactical_map, config.types)) > 1e-6:
+            if abs(destruction - destruction_percent(tactical_map)) > 1e-6:
                 raise CampaignStateError("destruction: inconsistent with sectors")
+            expected = [m.at for m in config.milestones if m.at <= destruction]
+            if reached != expected:
+                raise CampaignStateError("milestones_reached: inconsistent with destruction")
         return cls(
             tactical_map=tactical_map,
             destruction=float(destruction),
@@ -165,12 +219,30 @@ class CampaignState:
             max_lives=max_lives,
             mod_unlocked=mod_unlocked,
             stats=stats,
+            milestones_reached=reached,
+            mode=mode,
+            journal_seen=journal_seen,
+            craters=craters,
         )
 
     def __eq__(self, other: object) -> bool:
         if not isinstance(other, CampaignState):
             return NotImplemented
         return self.to_dict() == other.to_dict()
+
+    @property
+    def has_progress(self) -> bool:
+        return self.stats.attempts > 0
+
+    def copy_from(self, other: "CampaignState") -> None:
+        """Takes over every field of `other`, so scenes holding this object see the change."""
+        for item in fields(self):
+            setattr(self, item.name, getattr(other, item.name))
+
+    def restart(self, config: StrikeConfig) -> None:
+        mode = self.mode
+        self.copy_from(CampaignState.new(config))
+        self.mode = mode
 
     @property
     def complete(self) -> bool:
@@ -186,6 +258,43 @@ class CampaignState:
 
     def update_destruction(self, value: float) -> None:
         self.destruction = min(MAX_DESTRUCTION, max(self.destruction, value))
+
+    def fall_params(self, config: StrikeConfig) -> dict[str, Any]:
+        """Fall phase parameters for the next launch under the current mode."""
+        mode = config.modes[self.mode]
+        return {
+            "tier_max": self.tier_max,
+            "max_lives": mode.fixed_lives or self.max_lives,
+            "mod_unlocked": self.mod_unlocked,
+            "xp_multiplier": mode.xp_multiplier,
+            "mode": self.mode,
+        }
+
+    def next_mode(self, config: StrikeConfig) -> None:
+        names = list(config.modes)
+        index = names.index(self.mode) if self.mode in names else -1
+        self.mode = names[(index + 1) % len(names)]
+
+    def add_crater(self, x: float, y: float, r: float) -> None:
+        self.craters.append({"x": x, "y": y, "r": r})
+        del self.craters[:-MAX_CRATERS]  # the oldest craters fade first
+
+    def mark_seen(self, entry_id: str) -> None:
+        if entry_id not in self.journal_seen:
+            self.journal_seen.append(entry_id)
+
+    def apply_milestones(self, milestones: tuple[MilestoneConfig, ...]) -> list[MilestoneConfig]:
+        """Grants every milestone the destruction has reached; returns the new ones."""
+        granted = []
+        for milestone in milestones:
+            if milestone.at > self.destruction or milestone.at in self.milestones_reached:
+                continue
+            self.tier_max += milestone.tier_max
+            self.max_lives += milestone.max_lives
+            self.mod_unlocked = self.mod_unlocked or milestone.unlock_mod
+            self.milestones_reached.append(milestone.at)
+            granted.append(milestone)
+        return granted
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -206,4 +315,8 @@ class CampaignState:
             "max_lives": self.max_lives,
             "mod_unlocked": self.mod_unlocked,
             "stats": self.stats.to_dict(),
+            "milestones_reached": list(self.milestones_reached),
+            "mode": self.mode,
+            "journal_seen": list(self.journal_seen),
+            "craters": [dict(crater) for crater in self.craters],
         }

@@ -1,6 +1,7 @@
 import random
 
 from src.strike.config import StrikeConfig, Trait
+from src.strike.flight import Cell, distance_to_path, flight_paths
 from src.strike.map import Sector, TacticalMap
 
 
@@ -29,15 +30,41 @@ def power_factor(tactical_map: TacticalMap, config: StrikeConfig, air_defense: S
     return rules.unpowered_factor
 
 
-def coverage(tactical_map: TacticalMap, config: StrikeConfig, sector: Sector) -> float:
-    if command_lost(tactical_map, config):
-        return 0.0
-    rules = config.interception
-    return sum(
-        rules.coverage_per_air_defense * power_factor(tactical_map, config, air_defense)
+def _covering_path(
+    tactical_map: TacticalMap, config: StrikeConfig, path: list[Cell]
+) -> list[Sector]:
+    radius = config.interception.coverage_radius
+    return [
+        air_defense
         for air_defense in _alive_with_trait(tactical_map, config, Trait.AIR_COVER)
-        if tactical_map.cheb(air_defense, sector) <= rules.coverage_radius
+        if distance_to_path(air_defense, path) <= radius
+    ]
+
+
+def _cover_value(tactical_map: TacticalMap, config: StrikeConfig, sectors: list[Sector]) -> float:
+    per_unit = config.interception.coverage_per_air_defense
+    return sum(per_unit * power_factor(tactical_map, config, s) for s in sectors)
+
+
+def safest_path(tactical_map: TacticalMap, config: StrikeConfig, sector: Sector) -> list[Cell]:
+    """Of the equally short flight paths to `sector`, the one least covered by air defense."""
+    return min(
+        flight_paths(tactical_map, sector),
+        key=lambda path: _cover_value(
+            tactical_map, config, _covering_path(tactical_map, config, path)
+        ),
     )
+
+
+def covering(tactical_map: TacticalMap, config: StrikeConfig, sector: Sector) -> list[Sector]:
+    """Live air defense that reaches the flight path to `sector`, each counted once."""
+    if command_lost(tactical_map, config):
+        return []  # air defense is off without the command center
+    return _covering_path(tactical_map, config, safest_path(tactical_map, config, sector))
+
+
+def coverage(tactical_map: TacticalMap, config: StrikeConfig, sector: Sector) -> float:
+    return _cover_value(tactical_map, config, covering(tactical_map, config, sector))
 
 
 def raw_chance(

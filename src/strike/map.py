@@ -1,7 +1,7 @@
 import math
 from dataclasses import dataclass
 
-from src.strike.config import SectorTypeConfig, StrikeConfig
+from src.strike.config import StrikeConfig
 
 
 @dataclass
@@ -58,9 +58,10 @@ class TacticalMap:
         return max(abs(a.x - b.x), abs(a.y - b.y))
 
 
-def destruction_percent(tactical_map: TacticalMap, types: dict[str, SectorTypeConfig]) -> float:
+def destruction_percent(tactical_map: TacticalMap) -> float:
+    """Share of the object's total HP that strikes have taken away, in percent."""
     if all(sector.destroyed for sector in tactical_map.sectors):
         return 100.0
-    total = sum(types[sector.type].weight for sector in tactical_map.sectors)
-    lost = sum(types[sector.type].weight for sector in tactical_map.sectors if sector.destroyed)
-    return min(100.0 * lost / total, math.nextafter(100.0, 0.0))
+    total = sum(sector.max_hp for sector in tactical_map.sectors)
+    dealt = sum(sector.max_hp - sector.hp for sector in tactical_map.sectors)
+    return min(100.0 * dealt / total, math.nextafter(100.0, 0.0))

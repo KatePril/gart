@@ -1,11 +1,13 @@
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from enum import StrEnum
 from typing import Any
 
 from src.core.configs import ConfigError
+from src.core.i18n import text
 
 COMMAND_TYPE = "command_center"
 _FILE = "sectors.json"
+DEFAULT_MODE = "normal"
 _BLOCKS = ("campaign", "grid", "damage", "interception", "aiming", "types")
 
 
@@ -19,13 +21,16 @@ class Trait(StrEnum):
 
 @dataclass(frozen=True)
 class SectorTypeConfig:
-    label: str
+    label_key: str  # translation key of the sector name
     hp: float
-    weight: float
     armor: float
     interception_bonus: float
     trait: Trait
     explosion_damage: float = 0.0
+
+    @property
+    def label(self) -> str:
+        return text(self.label_key)
 
 
 @dataclass(frozen=True)
@@ -33,6 +38,28 @@ class CampaignConfig:
     tier_max: int
     max_lives: int
     mod_unlocked: bool
+
+
+@dataclass(frozen=True)
+class MilestoneConfig:
+    at: float  # destruction percent that triggers the milestone
+    tier_max: int = 0  # bonuses are added on top of the current campaign values
+    max_lives: int = 0
+    unlock_mod: bool = False
+
+
+@dataclass(frozen=True)
+class ModeConfig:
+    label_key: str  # translation key of the mode name
+    xp_multiplier: float = 1.0
+    fixed_lives: int | None = None  # replaces the campaign lives, milestone bonuses included
+
+    @property
+    def label(self) -> str:
+        return text(self.label_key)
+
+
+DEFAULT_MODES = {DEFAULT_MODE: ModeConfig(label_key=f"modes.{DEFAULT_MODE}")}
 
 
 @dataclass(frozen=True)
@@ -74,6 +101,8 @@ class StrikeConfig:
     aiming: AimingConfig
     types: dict[str, SectorTypeConfig]
     layout: tuple[tuple[str, ...], ...]
+    milestones: tuple[MilestoneConfig, ...] = ()
+    modes: dict[str, ModeConfig] = field(default_factory=lambda: dict(DEFAULT_MODES))
 
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> "StrikeConfig":
@@ -89,6 +118,8 @@ class StrikeConfig:
             aiming=_parse_aiming(blocks["aiming"]),
             types=types,
             layout=layout,
+            milestones=_parse_milestones(data.get("milestones", [])),
+            modes=_parse_modes(data.get("modes")),
         )
 
 
@@ -123,6 +154,13 @@ def _integer(source: dict[str, Any], key: str, path: str) -> int:
     return value
 
 
+def _label(source: dict[str, Any], path: str) -> str:
+    label = _require(source, "label", f"{path}.label")
+    if not isinstance(label, str):
+        raise _fail(f"{path}.label", "must be a string")
+    return label
+
+
 def _positive(source: dict[str, Any], key: str, path: str) -> float:
     value = _number(source, key, path)
     if value <= 0:
@@ -155,6 +193,70 @@ def _parse_campaign(block: dict[str, Any]) -> CampaignConfig:
     if not isinstance(mod_unlocked, bool):
         raise _fail("campaign.mod_unlocked", "must be a boolean")
     return CampaignConfig(tier_max, max_lives, mod_unlocked)
+
+
+def _optional_bonus(block: dict[str, Any], key: str, path: str) -> int:
+    if key not in block:
+        return 0
+    value = _integer(block, key, path)
+    if value < 0:
+        raise _fail(f"{path}.{key}", "must be at least 0")
+    return value
+
+
+def _parse_milestone(block: Any, index: int) -> MilestoneConfig:
+    path = f"milestones[{index}]"
+    if not isinstance(block, dict):
+        raise _fail(path, "must be an object")
+    at = _number(block, "at", path)
+    if not 0 < at <= 100:
+        raise _fail(f"{path}.at", "must be within (0, 100]")
+    unlock_mod = block.get("unlock_mod", False)
+    if not isinstance(unlock_mod, bool):
+        raise _fail(f"{path}.unlock_mod", "must be a boolean")
+    return MilestoneConfig(
+        at=at,
+        tier_max=_optional_bonus(block, "tier_max", path),
+        max_lives=_optional_bonus(block, "max_lives", path),
+        unlock_mod=unlock_mod,
+    )
+
+
+def _parse_milestones(items: Any) -> tuple[MilestoneConfig, ...]:
+    if not isinstance(items, list):
+        raise _fail("milestones", "must be a list")
+    milestones = tuple(_parse_milestone(item, index) for index, item in enumerate(items))
+    marks = [milestone.at for milestone in milestones]
+    if marks != sorted(set(marks)):
+        raise _fail("milestones", "must be strictly increasing by 'at'")
+    return milestones
+
+
+def _parse_mode(name: str, block: Any) -> ModeConfig:
+    path = f"modes.{name}"
+    if not isinstance(block, dict):
+        raise _fail(path, "must be an object")
+    fixed_lives = None
+    if "fixed_lives" in block:
+        fixed_lives = _integer(block, "fixed_lives", path)
+        if fixed_lives < 1:
+            raise _fail(f"{path}.fixed_lives", "must be at least 1")
+    return ModeConfig(
+        label_key=_label(block, path),
+        xp_multiplier=_positive(block, "xp_multiplier", path),
+        fixed_lives=fixed_lives,
+    )
+
+
+def _parse_modes(block: Any) -> dict[str, ModeConfig]:
+    if block is None:
+        return dict(DEFAULT_MODES)
+    if not isinstance(block, dict):
+        raise _fail("modes", "must be an object")
+    modes = {name: _parse_mode(name, value) for name, value in block.items()}
+    if DEFAULT_MODE not in modes:
+        raise _fail("modes", f"must contain the {DEFAULT_MODE!r} mode")
+    return modes
 
 
 def _parse_grid(block: dict[str, Any]) -> GridConfig:
@@ -208,9 +310,7 @@ def _parse_type(name: str, block: Any) -> SectorTypeConfig:
     path = f"types.{name}"
     if not isinstance(block, dict):
         raise _fail(path, "must be an object")
-    label = _require(block, "label", f"{path}.label")
-    if not isinstance(label, str):
-        raise _fail(f"{path}.label", "must be a string")
+    label = _label(block, path)
     raw_trait = _require(block, "trait", f"{path}.trait")
     try:
         trait = Trait(raw_trait)
@@ -220,9 +320,8 @@ def _parse_type(name: str, block: Any) -> SectorTypeConfig:
     if trait is Trait.EXPLOSION:
         explosion_damage = _non_negative(block, "explosion_damage", path)
     return SectorTypeConfig(
-        label=label,
+        label_key=label,
         hp=_positive(block, "hp", path),
-        weight=_positive(block, "weight", path),
         armor=_fraction(block, "armor", path),
         interception_bonus=_non_negative(block, "interception_bonus", path),
         trait=trait,

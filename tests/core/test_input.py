@@ -53,3 +53,11 @@ def test_release_all():
     state.key_down("KeyD")
     state.release_all()
     assert state.axis == 0
+
+
+def test_vertical_keys_are_pressed_but_do_not_move_the_axis():
+    state = InputState()
+    for code in ("KeyW", "ArrowUp", "KeyS", "ArrowDown"):
+        state.key_down(code)
+    assert state.consume_pressed() == {Action.UP, Action.DOWN}
+    assert state.axis == 0
